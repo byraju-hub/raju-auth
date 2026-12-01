@@ -65,22 +65,21 @@ foreach (NUMBER_SETTINGS as $k => [$label, $min, $max, $unit]) {
     $nums .= field($label . " ({$unit})", $k, (string)$s[$k], 'number', ['min' => $min, 'max' => $max, 'required' => true]);
 }
 
-render('사이트 설정', admin_tabs($me, 'settings') . '<h1>사이트 설정</h1>' . flash_html()
+render_app('사이트 설정', '<div class="head"><div class="grow"><h1>사이트 설정</h1></div></div>' . flash_html()
     . ($error !== '' ? notice('err', h($error)) : '') . ($info !== '' ? notice('ok', h($info)) : '')
-    . '<form method="post" action="' . h(url('/admin/settings')) . '">' . csrf_field() . '<input type="hidden" name="act" value="save">'
-    . field('교회 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50], '로그인 화면 맨 위에 보입니다.')
-    . checkbox('본인 가입 받기', 'signup_enabled', (bool)$s['signup_enabled'], '끄면 새 계정은 만들 수 없습니다.')
-    . '<h2>로그인과 보안 수준</h2>' . $nums
-    . '<h2>교적 연결</h2>' . field('교적 표 앞글자', 'cm_prefix', (string)($s['cm_prefix'] ?? 'cm_'), 'text', ['maxlength' => 16],
-        cm_people_available(null, (string)($s['cm_prefix'] ?? 'cm_')) ? '같은 데이터베이스에서 교적을 찾았습니다. 교인 확인 때 교인을 이름으로 찾아 연결합니다.' : '이 앞글자로 교적을 찾지 못했습니다. 교적이 없으면 교인 번호를 직접 적습니다.')
-    . '<h2>메일</h2>'
-    . select_field('메일 보내기', 'mail_driver', ['off' => '보내지 않음 (비밀번호 분실은 담당자 발급)', 'mail' => '이 서버에서 보냄 (PHP mail)'], (string)$s['mail_driver'],
+    . '<form method="post" action="' . h(url('/admin/settings')) . '" class="stack">' . csrf_field() . '<input type="hidden" name="act" value="save">'
+    . section_card('교회와 가입', 'church', '<div class="measure">' . field('교회 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50], '로그인 화면 맨 위에 보입니다.')
+        . checkbox('본인 가입 받기', 'signup_enabled', (bool)$s['signup_enabled'], '끄면 새 계정은 만들 수 없습니다.') . '</div>')
+    . section_card('로그인과 보안 수준', 'lock-keyhole', '<div class="grid2">' . $nums . '</div>')
+    . section_card('교적 연결', 'book-user', '<div class="measure">' . field('교적 표 앞글자', 'cm_prefix', (string)($s['cm_prefix'] ?? 'cm_'), 'text', ['maxlength' => 16],
+        cm_people_available(null, (string)($s['cm_prefix'] ?? 'cm_')) ? '같은 데이터베이스에서 교적을 찾았습니다. 교인 확인 때 교인을 이름으로 찾아 연결합니다.' : '이 앞글자로 교적을 찾지 못했습니다. 교적이 없으면 교인 번호를 직접 적습니다.') . '</div>')
+    . section_card('메일', 'mail', '<div class="measure">' . select_field('메일 보내기', 'mail_driver', ['off' => '보내지 않음 (비밀번호 분실은 담당자 발급)', 'mail' => '이 서버에서 보냄 (PHP mail)'], (string)$s['mail_driver'],
         '교회 도메인과 메일 계정, SPF 설정을 마친 뒤 시험 메일이 받은편지함에 도착할 때 켜 주세요. 켜면 이메일 확인과 재설정 화면이 나타납니다.')
-    . field('보내는 주소', 'mail_from', (string)$s['mail_from'], 'email', ['maxlength' => 190], '호스팅에 만든 메일 계정 주소')
-    . '<div class="actions"><button class="btn primary" type="submit">저장</button></div></form>'
-    . (mail_enabled() ? '<h2>시험 메일</h2><form method="post" action="' . h(url('/admin/settings')) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="test_mail">'
-        . field('받는 주소', 'to', '', 'email', ['required' => true]) . '<button class="btn" type="submit">보내기</button></form>' : '')
-    . '<h2>체험 계정</h2><p class="sub">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램을 구경합니다. 바꾼 내용은 저장되지 않고 통합 로그인 관리 화면은 열 수 없습니다. 재정은 가짜 자료를 보여 주지만 <b>교적·부서 관리는 이 사이트에 있는 자료가 그대로 보입니다.</b> 실제 교인 자료가 있는 사이트에서는 절대 켜지 마세요.</p>'
+        . field('보내는 주소', 'mail_from', (string)$s['mail_from'], 'email', ['maxlength' => 190], '호스팅에 만든 메일 계정 주소') . '</div>')
+    . '<div class="save"><button class="btn primary" type="submit">' . icon('save') . '저장</button></div></form>'
+    . (mail_enabled() ? section_card('시험 메일', 'send', '<form method="post" action="' . h(url('/admin/settings')) . '" class="row-form measure">' . csrf_field() . '<input type="hidden" name="act" value="test_mail">'
+        . field('받는 주소', 'to', '', 'email', ['required' => true]) . '<button class="btn" type="submit">' . icon('send') . '보내기</button></form>') : '')
+    . section_card('체험 계정', 'user-round', '<p class="muted small">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램을 구경합니다. 바꾼 내용은 저장되지 않고 통합 로그인 관리 화면은 열 수 없습니다. 재정은 가짜 자료를 보여 주지만 <b>교적·부서 관리는 이 사이트에 있는 자료가 그대로 보입니다.</b> 실제 교인 자료가 있는 사이트에서는 절대 켜지 마세요.</p>'
     . (demo_account()
-        ? '<p>' . notice('warn', '체험 계정이 켜져 있습니다.') . '</p>' . post_button(url('/admin/settings'), '체험 계정 끄기', ['act' => 'demo_off'], 'btn')
-        : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on'], 'btn', '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?')), true);
+        ? notice('warn', '체험 계정이 켜져 있습니다.') . post_button(url('/admin/settings'), '체험 계정 끄기', ['act' => 'demo_off'], 'btn', '', 'ban')
+        : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on'], 'btn', '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?', 'user-plus'))), admin_tabs($me, 'settings'));

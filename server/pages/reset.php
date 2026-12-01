@@ -8,7 +8,7 @@ $tokIn = in_get('t', 100);
 $tok = mail_enabled() ? find_email_token($tokIn, 'reset') : null;
 $acc = $tok ? account_by_id((int)$tok['account_id']) : null;
 if (!$tok || !$acc || $acc['status'] !== 'active' || $acc['verified_email'] !== $tok['email']) {
-    render('링크 만료', '<h1>링크를 쓸 수 없습니다</h1><p class="sub">재설정 링크는 30분 동안 한 번만 쓸 수 있습니다. 다시 요청해 주세요.</p><p><a class="btn" href="' . h(url('/forgot')) . '">다시 요청하기</a></p>');
+    render('링크 만료', hero_icon('unlink', 'warn') . '<h1>링크를 쓸 수 없습니다</h1><p class="sub">재설정 링크는 30분 동안 한 번만 쓸 수 있습니다. 다시 요청해 주세요.</p><p><a class="btn" href="' . h(url('/forgot')) . '">다시 요청하기</a></p>');
 }
 
 $error = '';
@@ -30,9 +30,9 @@ if (is_post()) {
 }
 
 $min = (int)setting('password_min');
-render('새 비밀번호', '<h1>새 비밀번호 정하기</h1><p class="sub">아이디: <b>' . h($acc['login_id']) . '</b></p>' . ($error !== '' ? notice('err', h($error)) : '')
+render('새 비밀번호', hero_icon('key-round') . '<h1>새 비밀번호 정하기</h1><p class="sub">아이디: <b>' . h($acc['login_id']) . '</b></p>' . ($error !== '' ? notice('err', h($error)) : '')
     . '<form method="post" action="' . h(url('/reset', ['t' => $tokIn])) . '">' . csrf_field()
     . '<input type="text" name="username" value="' . h($acc['login_id']) . '" autocomplete="username" hidden>'
     . field('새 비밀번호', 'password', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min, 'autofocus' => true], "{$min}자 이상")
     . field('새 비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
-    . '<div class="actions"><button class="btn primary" type="submit">정하기</button></div></form>');
+    . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('check') . '정하기</button></div></form>');

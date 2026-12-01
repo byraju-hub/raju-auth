@@ -27,13 +27,13 @@ $list = rows('SELECT l.*, t.name AS target_name, p.name AS app_name FROM ' . t('
 $trs = '';
 foreach ($list as $l) {
     $tgt = $l['target_id'] ? '<a href="' . h(url('/admin/account', ['id' => $l['target_id']])) . '">' . h($l['target_name'] ?? ('#' . $l['target_id'])) . '</a>' : '';
-    $trs .= '<tr><td class="muted">' . h(fmt_dt($l['created_at'])) . '</td><td>' . h(action_label($l['action'])) . '</td><td>' . $tgt . '</td>'
-        . '<td>' . h($l['actor_name']) . '</td><td>' . h($l['app_name'] ?? ($l['app_code'] ?? '')) . '</td><td>' . h($l['detail']) . '</td><td class="muted">' . h($l['ip']) . '</td></tr>';
+    $trs .= '<tr><td class="muted nowrap">' . h(fmt_dt($l['created_at'])) . '</td><td>' . ($l['action'] === 'login_fail' ? '<span class="tag warn">' . h(action_label($l['action'])) . '</span>' : h(action_label($l['action']))) . '</td><td>' . $tgt . '</td>'
+        . '<td class="opt">' . h($l['actor_name']) . '</td><td class="opt">' . h($l['app_name'] ?? ($l['app_code'] ?? '')) . '</td><td class="opt">' . h($l['detail']) . '</td><td class="muted nowrap opt">' . h($l['ip']) . '</td></tr>';
 }
 
 $opts = ['' => '모든 기록'] + AU_ACTIONS;
-render('기록', admin_tabs($me, 'log') . '<h1>기록</h1>'
-    . '<form class="search" method="get" action="' . h(url('/admin/log')) . '">' . ($target > 0 ? '<input type="hidden" name="id" value="' . $target . '">' : '')
+render_app('기록', '<div class="head"><div class="grow"><h1>기록</h1></div><span class="tag">' . icon('history') . '최근 300건</span></div>'
+    . '<section class="card"><form class="search" method="get" action="' . h(url('/admin/log')) . '">' . ($target > 0 ? '<input type="hidden" name="id" value="' . $target . '">' : '')
     . '<label class="sr" for="f_a">종류</label><select id="f_a" name="a">' . implode('', array_map(fn($k, $v) => '<option value="' . h($k) . '"' . ($k === $action ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($opts), $opts)) . '</select>'
     . '<button class="btn" type="submit">보기</button>' . ($target > 0 ? ' <a href="' . h(url('/admin/log', ['a' => $action])) . '">모든 계정</a>' : '') . '</form>'
-    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>때</th><th>무엇</th><th>대상</th><th>한 사람</th><th>프로그램</th><th>내용</th><th>IP</th></tr></thead><tbody>' . $trs . '</tbody></table></div><p class="muted small">최근 300건</p>' : '<p class="muted">기록이 없습니다.</p>'), true);
+    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl rows"><thead><tr><th>때</th><th>무엇</th><th>대상</th><th class="opt">한 사람</th><th class="opt">프로그램</th><th class="opt">내용</th><th class="opt">IP</th></tr></thead><tbody>' . $trs . '</tbody></table></div>' : empty_state('기록이 없습니다.', 'history')) . '</section>', admin_tabs($me, 'log'));

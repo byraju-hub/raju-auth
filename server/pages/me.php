@@ -43,8 +43,8 @@ if (is_post()) {
 // 이메일 상태
 $emailState = '';
 if ($me['email'] !== '') {
-    if ($me['verified_email'] === $me['email']) $emailState = '<span class="tag ok">확인됨</span>';
-    elseif (mail_enabled()) $emailState = '<span class="tag warn">확인 전</span> ' . post_button(url('/me'), '확인 메일 다시 보내기', ['act' => 'resend'], 'linkbtn');
+    if ($me['verified_email'] === $me['email']) $emailState = '<span class="tag ok">' . icon('check') . '확인됨</span>';
+    elseif (mail_enabled()) $emailState = '<span class="tag warn">확인 전</span> ' . post_button(url('/me'), '확인 메일 다시 보내기', ['act' => 'resend'], 'linkbtn', '', 'send');
 }
 
 // 로그인한 기기
@@ -52,15 +52,19 @@ $sessions = rows('SELECT id, created_at, last_seen_at, ip, user_agent, remember 
 $srows = '';
 foreach ($sessions as $s) {
     $this1 = (int)$s['id'] === (int)$me['session_id'];
-    $srows .= '<tr><td>' . h(device_label((string)$s['user_agent'])) . ($this1 ? ' <span class="tag">이 기기</span>' : '') . ($s['remember'] ? ' <span class="tag">로그인 유지</span>' : '') . '</td>'
-        . '<td>' . h(fmt_dt($s['last_seen_at'])) . '</td><td class="muted">' . h($s['ip']) . '</td></tr>';
+    $label = device_label((string)$s['user_agent']);
+    $phone = preg_match('/iPhone|Android/', (string)$s['user_agent']) === 1;
+    $srows .= '<li><span class="app-icon c-slate">' . icon($phone ? 'smartphone' : 'monitor') . '</span><span class="grow"><span>' . h($label)
+        . ($this1 ? ' <span class="tag ok">이 기기</span>' : '') . ($s['remember'] ? ' <span class="tag">로그인 유지</span>' : '') . '</span>'
+        . '<span class="muted small">마지막 사용 ' . h(fmt_dt($s['last_seen_at'])) . ' · ' . h($s['ip']) . '</span></span></li>';
 }
 
 // 최근 로그인 기록
 $logs = rows('SELECT action, app_code, ip, created_at FROM ' . t('audit_log') . " WHERE target_id = ? AND action IN ('login','login_fail','password_change','temp_password','password_reset_self') ORDER BY id DESC LIMIT 10", [$me['id']]);
 $lrows = '';
 foreach ($logs as $l) {
-    $lrows .= '<tr><td>' . h(fmt_dt($l['created_at'])) . '</td><td>' . h(action_label($l['action'])) . '</td><td class="muted">' . h($l['ip']) . '</td></tr>';
+    $mark = ['login' => 'log-in', 'login_fail' => 'circle-alert'][$l['action']] ?? 'key-round';
+    $lrows .= '<tr><td><span class="cell">' . icon($mark) . h(action_label($l['action'])) . '</span></td><td class="nowrap">' . h(fmt_dt($l['created_at'])) . '</td><td class="muted nowrap opt">' . h($l['ip']) . '</td></tr>';
 }
 
 function device_label(string $ua): string
@@ -78,13 +82,14 @@ function device_label(string $ua): string
 
 $memberText = MEMBER_LABELS[$me['member_status']] ?? '';
 
-render('내 정보', '<h1>내 정보</h1>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '')
-    . '<dl class="facts"><dt>아이디</dt><dd>' . h($me['login_id']) . '</dd><dt>교인 확인</dt><dd>' . h($memberText) . '</dd></dl>'
-    . '<form method="post" action="' . h(url('/me')) . '">' . csrf_field() . '<input type="hidden" name="act" value="profile">'
-    . field('이름', 'name', $me['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
-    . field('휴대전화', 'phone', $me['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
-    . field('이메일', 'email', $me['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailState)
-    . '<div class="actions"><button class="btn primary" type="submit">저장</button><a class="btn" href="' . h(url('/password')) . '">비밀번호 변경</a></div></form>'
-    . '<h2>로그인한 기기</h2><table class="tbl"><thead><tr><th>기기</th><th>마지막 사용</th><th>IP</th></tr></thead><tbody>' . $srows . '</tbody></table>'
-    . (count($sessions) > 1 ? '<div class="actions">' . post_button(url('/me'), '다른 기기 모두 로그아웃', ['act' => 'others_out'], 'btn') . '</div>' : '')
-    . '<h2>최근 기록</h2>' . ($lrows !== '' ? '<table class="tbl"><tbody>' . $lrows . '</tbody></table>' : '<p class="muted">기록이 없습니다.</p>'));
+render_app('내 정보', '<div class="head">' . avatar((string)$me['name'], 'lg') . '<div class="grow"><h1>내 정보</h1><p class="muted">아이디 ' . h($me['login_id']) . '</p></div>'
+    . '<span class="tag' . ($me['member_status'] === 'verified' ? ' ok' : ($me['member_status'] === 'requested' ? ' warn' : '')) . '">' . icon($me['member_status'] === 'verified' ? 'user-check' : 'user-round') . h($memberText) . '</span></div>'
+    . flash_html() . ($error !== '' ? notice('err', h($error)) : '')
+    . section_card('기본 정보', 'id-card', '<form method="post" action="' . h(url('/me')) . '" class="measure">' . csrf_field() . '<input type="hidden" name="act" value="profile">'
+        . field('이름', 'name', $me['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
+        . field('휴대전화', 'phone', $me['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
+        . field('이메일', 'email', $me['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailState)
+        . '<div class="actions"><button class="btn primary" type="submit">' . icon('save') . '저장</button><a class="btn" href="' . h(url('/password')) . '">' . icon('key-round') . '비밀번호 변경</a></div></form>')
+    . section_card('로그인한 기기', 'monitor', '<ul class="list">' . $srows . '</ul>'
+        . (count($sessions) > 1 ? '<div class="actions">' . post_button(url('/me'), '다른 기기 모두 로그아웃', ['act' => 'others_out'], 'btn', '', 'log-out') . '</div>' : ''))
+    . section_card('최근 기록', 'history', $lrows !== '' ? '<div class="tbl-wrap"><table class="tbl"><tbody>' . $lrows . '</tbody></table></div>' : empty_state('기록이 없습니다.', 'history')));

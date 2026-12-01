@@ -2,6 +2,56 @@
 declare(strict_types=1);
 
 // 화면 틀과 작은 도우미. 화면은 서버에서 그린다(로그인 화면은 가볍고 빨라야 함).
+// 화면 두 가지: render() = 가운데 카드 하나(로그인·안내), render_app() = 구역을 나눈 화면(첫 화면·내 정보·관리).
+// 보안 정책(CSP)이 style="" 속성을 막으므로 모양은 모두 assets/auth.css 의 class 로 정한다.
+
+require_once __DIR__ . '/icons.php';
+
+/** 프로그램 문패: 코드 => [아이콘, 색 class]. 목록에 없는 프로그램은 기본 모양 */
+const APP_ICONS = [
+    'br' => ['book-open', 'c-teal'],
+    'cm' => ['book-user', 'c-blue'],
+    'fm' => ['wallet', 'c-green'],
+    'dm' => ['users-round', 'c-amber'],
+    'sj' => ['newspaper', 'c-plum'],
+    'rb' => ['messages-square', 'c-rose'],
+];
+
+/** 장식용 선 아이콘. 글이 곁에 있으므로 화면 낭독기에는 읽히지 않는다. */
+function icon(string $name, string $class = ''): string
+{
+    return '<svg class="icon' . ($class !== '' ? ' ' . $class : '') . '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . (ICONS[$name] ?? '') . '</svg>';
+}
+
+function app_icon(string $code, string $class = ''): string
+{
+    [$name, $color] = APP_ICONS[$code] ?? ['layout-grid', 'c-slate'];
+    return '<span class="app-icon ' . $color . ($class !== '' ? ' ' . $class : '') . '">' . icon($name) . '</span>';
+}
+
+/** 이름 첫 글자 동그라미 */
+function avatar(string $name, string $class = ''): string
+{
+    return '<span class="avatar' . ($class !== '' ? ' ' . $class : '') . '" aria-hidden="true">' . h(mb_substr(trim($name), 0, 1)) . '</span>';
+}
+
+/** 구역 카드. $title 은 보통 글(안에서 이스케이프), $body 는 HTML */
+function section_card(string $title, string $iconName, string $body, string $class = ''): string
+{
+    return '<section class="card' . ($class !== '' ? ' ' . $class : '') . '">'
+        . ($title !== '' ? '<h2>' . icon($iconName) . h($title) . '</h2>' : '') . $body . '</section>';
+}
+
+function empty_state(string $text, string $iconName = 'inbox'): string
+{
+    return '<div class="empty">' . icon($iconName) . '<p>' . h($text) . '</p></div>';
+}
+
+/** 안내 화면 위의 큰 아이콘 */
+function hero_icon(string $name, string $tone = ''): string
+{
+    return '<span class="hero-icon' . ($tone !== '' ? ' ' . $tone : '') . '">' . icon($name) . '</span>';
+}
 
 /** 화면 위에 잠깐 보이는 안내. 주소의 m= 값은 이 목록의 이름표만 받는다(아무 글이나 끼워 넣지 못하게). */
 const FLASH = [
@@ -28,7 +78,8 @@ function flash_html(): string
 function notice(string $kind, string $html): string
 {
     $role = $kind === 'err' ? ' role="alert"' : ' role="status"';
-    return '<div class="notice ' . h($kind) . '"' . $role . '>' . $html . '</div>';
+    $mark = ['ok' => 'circle-check', 'warn' => 'triangle-alert', 'err' => 'circle-alert'][$kind] ?? 'info';
+    return '<div class="notice ' . h($kind) . '"' . $role . '>' . icon($mark) . '<div>' . $html . '</div></div>';
 }
 
 /** 입력 칸 하나. $attrs 예: ['autocomplete' => 'username', 'required' => true] */
@@ -41,9 +92,14 @@ function field(string $label, string $name, string $value = '', string $type = '
         elseif ($v !== false && $v !== null) $a .= ' ' . h($k) . '="' . h($v) . '"';
     }
     $hintId = $hint !== '' ? $id . '_hint' : '';
+    $lead = ['password' => 'lock-keyhole', 'email' => 'mail', 'tel' => 'phone', 'search' => 'search'][$type]
+        ?? ['login_id' => 'at-sign', 'login' => 'at-sign', 'name' => 'user-round', 'aname' => 'user-round', 'site' => 'church', 'site_name' => 'church'][$name] ?? '';
+    // 설치 화면의 name·user 는 데이터베이스 정보라 아이콘을 따로 고른다
+    if ($label === '데이터베이스 이름') $lead = 'database';
+    $input = '<input id="' . $id . '" type="' . h($type) . '" name="' . h($name) . '"' . ($type === 'password' ? '' : ' value="' . h($value) . '"')
+        . ($hintId ? ' aria-describedby="' . $hintId . '"' : '') . $a . '>';
     return '<div class="field"><label for="' . $id . '">' . h($label) . '</label>'
-        . '<input id="' . $id . '" type="' . h($type) . '" name="' . h($name) . '"' . ($type === 'password' ? '' : ' value="' . h($value) . '"')
-        . ($hintId ? ' aria-describedby="' . $hintId . '"' : '') . $a . '>'
+        . ($lead !== '' ? '<span class="control">' . icon($lead) . $input . '</span>' : $input)
         . ($hint !== '' ? '<div class="hint" id="' . $hintId . '">' . $hint . '</div>' : '') . '</div>';
 }
 
@@ -65,12 +121,12 @@ function checkbox(string $label, string $name, bool $checked, string $hint = '')
 }
 
 /** 작은 POST 버튼 (한 줄 양식). $fields 는 숨은 값. */
-function post_button(string $action, string $label, array $fields = [], string $class = 'btn', string $confirm = ''): string
+function post_button(string $action, string $label, array $fields = [], string $class = 'btn', string $confirm = '', string $iconName = ''): string
 {
     $hidden = '';
     foreach ($fields as $k => $v) $hidden .= '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
     return '<form method="post" action="' . h($action) . '" class="inline"' . ($confirm !== '' ? ' data-confirm="' . h($confirm) . '"' : '') . '>'
-        . csrf_field() . $hidden . '<button class="' . h($class) . '" type="submit">' . h($label) . '</button></form>';
+        . csrf_field() . $hidden . '<button class="' . h($class) . '" type="submit">' . ($iconName !== '' ? icon($iconName) : '') . h($label) . '</button></form>';
 }
 
 function fmt_dt(?string $dt): string
@@ -79,8 +135,20 @@ function fmt_dt(?string $dt): string
     return substr($dt, 0, 16);
 }
 
-/** 화면 전체를 그리고 끝낸다. $wide = 관리 화면처럼 넓게. */
-function render(string $title, string $content, bool $wide = false): never
+/** 가운데 카드 하나짜리 화면을 그리고 끝낸다. 로그인, 가입, 안내 화면. */
+function render(string $title, string $content): never
+{
+    page_shell($title, '<main class="card solo">' . $content . '</main>', 'narrow');
+}
+
+/** 구역을 나눈 화면을 그리고 끝낸다. $side 가 있으면 왼쪽 메뉴를 둔 넓은 관리 화면. */
+function render_app(string $title, string $content, string $side = ''): never
+{
+    page_shell($title, $side !== '' ? '<div class="admin">' . $side . '<main class="page">' . $content . '</main></div>' : '<main class="page">' . $content . '</main>',
+        $side !== '' ? 'wide' : 'mid');
+}
+
+function page_shell(string $title, string $body, string $size): never
 {
     $acc = null;
     try {
@@ -95,17 +163,19 @@ function render(string $title, string $content, bool $wide = false): never
     $nav = '';
     if ($acc) {
         $admin = !is_demo($acc) && (can_manage_accounts($acc) || managed_app_codes($acc));
-        $nav = '<nav class="top" aria-label="주 메뉴"><a href="' . h(url('/')) . '">첫 화면</a><a href="' . h(url('/me')) . '">내 정보</a>'
-            . ($admin ? '<a href="' . h(url('/admin')) . '">관리</a>' : '')
-            . post_button(url('/logout'), '로그아웃', [], 'linkbtn') . '</nav>';
+        $path = req_path();
+        $link = fn(string $to, string $label, string $iconName, bool $on) => '<a href="' . h(url($to)) . '"' . ($on ? ' aria-current="page"' : '') . '>' . icon($iconName) . '<span>' . $label . '</span></a>';
+        $nav = '<nav class="top" aria-label="주 메뉴">' . $link('/', '첫 화면', 'house', $path === '/') . $link('/me', '내 정보', 'user-round', $path === '/me' || $path === '/password')
+            . ($admin ? $link('/admin', '관리', 'shield-check', str_starts_with($path, '/admin')) : '')
+            . post_button(url('/logout'), '로그아웃', [], 'navbtn', '', 'log-out') . '</nav>';
     }
     $css = au_base() . '/assets/auth.css?v=' . AU_VERSION;
     $js = au_base() . '/assets/auth.js?v=' . AU_VERSION;
     echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<meta name="robots" content="noindex"><title>' . h($title) . ($site !== '' ? ' · ' . h($site) : '') . '</title>'
-        . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script></head><body>'
-        . '<div class="wrap' . ($wide ? ' wide' : '') . '"><header class="brand"><a class="home" href="' . h(url('/')) . '"><span class="mark" aria-hidden="true">' . h(mb_substr($site !== '' ? $site : '로그인', 0, 1)) . '</span>'
-        . '<span class="names"><span class="site">' . h($site !== '' ? $site : 'raju-auth') . '</span><span class="sub">통합 로그인</span></span></a>' . $nav . '</header>'
-        . '<main class="card">' . $content . '</main></div></body></html>';
+        . '<meta name="robots" content="noindex"><meta name="theme-color" content="#2f4a8a"><title>' . h($title) . ($site !== '' ? ' · ' . h($site) : '') . '</title>'
+        . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script></head>'
+        . '<body class="' . $size . ($acc ? ' signed' : ' guest') . '"><header class="bar"><div class="bar-in"><a class="home" href="' . h(url('/')) . '"><span class="mark">' . icon('church') . '</span>'
+        . '<span class="names"><span class="site">' . h($site !== '' ? $site : 'raju-auth') . '</span><span class="sub">통합 로그인</span></span></a>' . $nav . '</div></header>'
+        . '<div class="wrap">' . $body . '</div></body></html>';
     exit;
 }

@@ -71,24 +71,23 @@ foreach ($list as $a) {
     foreach ($requests[(int)$a['id']] ?? [] as $appName) $tags .= '<span class="tag warn">' . h($appName) . ' 신청</span>';
     $member = $a['member_status'] === 'requested' ? '<span class="tag warn">확인 요청</span>' : h(MEMBER_LABELS[$a['member_status']]);
     $status = $a['status'] === 'active' ? '사용' : '<span class="tag bad">' . h(STATUS_LABELS[$a['status']]) . '</span>';
-    $trs .= '<tr><td><a href="' . h(url('/admin/account', ['id' => $a['id']])) . '">' . h($a['name']) . '</a> ' . $tags . '</td>'
-        . '<td>' . h($a['login_id']) . '</td><td>' . $member . '</td><td>' . $status . '</td>'
-        . '<td class="muted">' . h(substr((string)$a['created_at'], 0, 10)) . '</td><td class="muted">' . h(fmt_dt($a['last_login_at'])) . '</td></tr>';
+    $trs .= '<tr><td><span class="who">' . avatar((string)$a['name']) . '<a href="' . h(url('/admin/account', ['id' => $a['id']])) . '">' . h($a['name']) . '</a>' . $tags . '</span></td>'
+        . '<td>' . h($a['login_id']) . '</td><td class="opt">' . $member . '</td><td>' . $status . '</td>'
+        . '<td class="muted nowrap opt">' . h(substr((string)$a['created_at'], 0, 10)) . '</td><td class="muted nowrap opt">' . h(fmt_dt($a['last_login_at'])) . '</td></tr>';
 }
 
 $pages = '';
 if ($total > $per) {
     $last = (int)ceil($total / $per);
-    if ($pageNo > 1) $pages .= '<a class="btn small" href="' . h(url('/admin/accounts', ['f' => $filter, 'q' => $search, 'p' => $pageNo - 1])) . '">이전</a>';
+    if ($pageNo > 1) $pages .= '<a class="btn small" href="' . h(url('/admin/accounts', ['f' => $filter, 'q' => $search, 'p' => $pageNo - 1])) . '">' . icon('arrow-left') . '이전</a>';
     $pages .= '<span class="muted">' . $pageNo . ' / ' . $last . '</span>';
-    if ($pageNo < $last) $pages .= '<a class="btn small" href="' . h(url('/admin/accounts', ['f' => $filter, 'q' => $search, 'p' => $pageNo + 1])) . '">다음</a>';
+    if ($pageNo < $last) $pages .= '<a class="btn small" href="' . h(url('/admin/accounts', ['f' => $filter, 'q' => $search, 'p' => $pageNo + 1])) . '">다음' . icon('chevron-right') . '</a>';
     $pages = '<div class="actions">' . $pages . '</div>';
 }
 
-render('계정 관리', admin_tabs($me, 'accounts') . '<h1>계정</h1>' . flash_html()
-    . '<form class="search" method="get" action="' . h(url('/admin/accounts')) . '"><input type="hidden" name="f" value="' . h($filter) . '">'
-    . '<label class="sr" for="q">검색</label><input id="q" type="search" name="q" value="' . h($search) . '" placeholder="이름, 아이디, 전화, 이메일"><button class="btn" type="submit">찾기</button></form>'
+render_app('계정 관리', '<div class="head"><div class="grow"><h1>계정</h1></div><span class="tag">' . icon('users-round') . $total . '명</span></div>' . flash_html()
+    . '<section class="card"><form class="search" method="get" action="' . h(url('/admin/accounts')) . '"><input type="hidden" name="f" value="' . h($filter) . '">'
+    . '<label class="sr" for="q">검색</label><span class="control">' . icon('search') . '<input id="q" type="search" name="q" value="' . h($search) . '" placeholder="이름, 아이디, 전화, 이메일"></span><button class="btn" type="submit">찾기</button></form>'
     . '<div class="chips">' . $chips . '</div>'
-    . '<p class="muted">' . $total . '명</p>'
-    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>이름</th><th>아이디</th><th>교인 확인</th><th>상태</th><th>가입</th><th>마지막 로그인</th></tr></thead><tbody>' . $trs . '</tbody></table></div>' : '<p class="muted">해당하는 계정이 없습니다.</p>')
-    . $pages, true);
+    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl rows"><thead><tr><th>이름</th><th>아이디</th><th class="opt">교인 확인</th><th>상태</th><th class="opt">가입</th><th class="opt">마지막 로그인</th></tr></thead><tbody>' . $trs . '</tbody></table></div>' : empty_state('해당하는 계정이 없습니다.', 'user-x'))
+    . $pages . '</section>', admin_tabs($me, 'accounts'));

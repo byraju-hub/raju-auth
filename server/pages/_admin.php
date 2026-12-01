@@ -7,25 +7,26 @@ declare(strict_types=1);
 $me = require_login(2);
 if (is_demo($me)) {
     http_response_code(403);
-    render('권한 없음', '<h1>체험 계정은 관리 화면을 열 수 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+    render('권한 없음', hero_icon('ban', 'warn') . '<h1>체험 계정은 관리 화면을 열 수 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a></p>');
 }
 $myApps = managed_app_codes($me);
 if (!can_manage_accounts($me) && !$myApps) {
     http_response_code(403);
-    render('권한 없음', '<h1>관리 권한이 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+    render('권한 없음', hero_icon('ban', 'warn') . '<h1>관리 권한이 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a></p>');
 }
 
+/** 관리 화면의 왼쪽 메뉴 (좁은 화면에서는 위에 가로로) */
 function admin_tabs(array $me, string $active): string
 {
-    $tabs = ['accounts' => ['/admin/accounts', '계정']];
+    $tabs = ['accounts' => ['/admin/accounts', '계정', 'users-round']];
     if (is_super($me)) {
-        $tabs['apps'] = ['/admin/apps', '프로그램'];
-        $tabs['settings'] = ['/admin/settings', '사이트 설정'];
+        $tabs['apps'] = ['/admin/apps', '프로그램', 'layout-grid'];
+        $tabs['settings'] = ['/admin/settings', '사이트 설정', 'sliders-horizontal'];
     }
-    if (can_manage_accounts($me)) $tabs['log'] = ['/admin/log', '기록'];
-    $out = '<nav class="tabs" aria-label="관리 메뉴">';
-    foreach ($tabs as $k => [$path, $label]) {
-        $out .= '<a href="' . h(url($path)) . '"' . ($k === $active ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
+    if (can_manage_accounts($me)) $tabs['log'] = ['/admin/log', '기록', 'scroll-text'];
+    $out = '<nav class="side" aria-label="관리 메뉴">';
+    foreach ($tabs as $k => [$path, $label, $iconName]) {
+        $out .= '<a href="' . h(url($path)) . '"' . ($k === $active ? ' aria-current="page"' : '') . '>' . icon($iconName) . $label . '</a>';
     }
     return $out . '</nav>';
 }

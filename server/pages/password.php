@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 $me = require_login();
 $forced = (int)$me['must_change_password'] === 1;
-if (is_demo($me)) render('비밀번호 변경', '<h1>비밀번호 변경</h1>' . notice('warn', '체험 계정은 비밀번호를 바꿀 수 없습니다.') . '<p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+if (is_demo($me)) render('비밀번호 변경', hero_icon('ban', 'warn') . '<h1>비밀번호 변경</h1>' . notice('warn', '체험 계정은 비밀번호를 바꿀 수 없습니다.') . '<p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
 
 $app = app_by_code(in_get('app', 20));
 $nextIn = safe_local_next(in_get('next', 2000));
@@ -33,7 +33,7 @@ if (is_post()) {
 }
 
 $min = (int)setting('password_min');
-render('비밀번호 변경', '<h1>비밀번호 변경</h1>'
+render('비밀번호 변경', hero_icon('key-round') . '<h1>비밀번호 변경</h1>'
     . ($forced ? notice('warn', '임시 비밀번호로 로그인했습니다. 계속하려면 새 비밀번호를 정해 주세요.') : '<p class="sub">바꾸면 이 기기를 뺀 다른 기기의 로그인이 모두 끝납니다.</p>')
     . ($error !== '' ? notice('err', h($error)) : '')
     . '<form method="post" action="' . h($self) . '">' . csrf_field()
@@ -41,4 +41,4 @@ render('비밀번호 변경', '<h1>비밀번호 변경</h1>'
     . ($forced ? '' : field('지금 비밀번호', 'current', '', 'password', ['autocomplete' => 'current-password', 'required' => true]))
     . field('새 비밀번호', 'password', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min], "{$min}자 이상")
     . field('새 비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
-    . '<div class="actions"><button class="btn primary" type="submit">바꾸기</button>' . ($forced ? '' : '<a class="btn" href="' . h(url('/me')) . '">취소</a>') . '</div></form>');
+    . '<div class="actions"><button class="btn primary" type="submit">' . icon('check') . '바꾸기</button>' . ($forced ? '' : '<a class="btn" href="' . h(url('/me')) . '">취소</a>') . '</div></form>');

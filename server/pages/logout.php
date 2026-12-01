@@ -23,6 +23,6 @@ if (!current_session()) redirect($after);
 $fromHere = ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'same-origin'
     || (($_SERVER['HTTP_REFERER'] ?? '') !== '' && !foreign_origin());
 
-render('로그아웃', '<h1>로그아웃</h1><p class="sub">모든 프로그램에서 로그아웃합니다.</p>'
+render('로그아웃', hero_icon('log-out') . '<h1>로그아웃</h1><p class="sub">모든 프로그램에서 로그아웃합니다.</p>'
     . '<form method="post" action="' . h(url('/logout', ['app' => $app['code'] ?? null, 'next' => $next])) . '"' . ($fromHere ? ' data-autosubmit' : '') . '>' . csrf_field()
-    . '<div class="actions"><button class="btn primary" type="submit">로그아웃</button><a class="btn" href="' . h(url('/')) . '">취소</a></div></form>');
+    . '<div class="actions"><button class="btn primary" type="submit">' . icon('log-out') . '로그아웃</button><a class="btn" href="' . h(url('/')) . '">취소</a></div></form>');

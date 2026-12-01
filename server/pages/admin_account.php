@@ -9,7 +9,7 @@ $id = (int)in_get('id', 10);
 $acc = $id > 0 ? account_by_id($id) : null;
 if (!$acc) {
     http_response_code(404);
-    render('없는 계정', admin_tabs($me, 'accounts') . '<h1>없는 계정입니다</h1><p><a class="btn" href="' . h(url('/admin/accounts')) . '">목록으로</a></p>', true);
+    render_app('없는 계정', section_card('', '', hero_icon('user-x', 'warn') . '<h1>없는 계정입니다</h1><p><a class="btn" href="' . h(url('/admin/accounts')) . '">' . icon('arrow-left') . '목록으로</a></p>'), admin_tabs($me, 'accounts'));
 }
 $self = url('/admin/account', ['id' => $id]);
 $canAcc = can_manage_account($me, $acc);
@@ -119,8 +119,9 @@ if (is_post()) {
 }
 
 // ===== 화면 =====
-$out = admin_tabs($me, 'accounts') . '<p><a href="' . h(url('/admin/accounts')) . '">← 계정 목록</a></p>'
-    . '<h1>' . h($acc['name']) . ' <span class="muted">' . h($acc['login_id']) . '</span></h1>' . flash_html()
+$out = '<a class="back" href="' . h(url('/admin/accounts')) . '">' . icon('arrow-left') . '계정 목록</a>'
+    . '<div class="head">' . avatar((string)$acc['name'], 'lg') . '<div class="grow"><h1>' . h($acc['name']) . '</h1><p class="muted">' . h($acc['login_id']) . '</p></div>'
+    . '<span class="tag ' . ($acc['status'] === 'active' ? 'ok' : 'bad') . '">' . h(STATUS_LABELS[$acc['status']]) . '</span></div>' . flash_html()
     . ($error !== '' ? notice('err', h($error)) : '');
 
 if ($tempShown !== '') {
@@ -139,16 +140,16 @@ if (can_manage_accounts($me)) {
     $facts['휴대전화'] = $acc['phone'] ?: '-';
     $facts['이메일'] = $acc['email'] === '' ? '-' : $acc['email'] . ($acc['verified_email'] === $acc['email'] ? ' (확인됨)' : ' (확인 전)');
 }
-$out .= '<dl class="facts">';
-foreach ($facts as $k => $v) $out .= '<dt>' . h($k) . '</dt><dd>' . h($v) . '</dd>';
-$out .= '</dl>';
+$out .= '<section class="card"><dl class="facts">';
+foreach ($facts as $k => $v) $out .= '<div><dt>' . h($k) . '</dt><dd>' . h($v) . '</dd></div>';
+$out .= '</dl></section>';
 if ((int)$acc['must_change_password']) $out .= notice('info', '임시 비밀번호를 받았고 아직 새 비밀번호를 정하지 않았습니다.');
 
 // 교인 확인: 교적이 같은 DB 에 있으면 이름으로 찾아 고르고, 없으면 교인 번호를 직접 적는다.
 if ($canAcc) {
     $verified = $acc['member_status'] === 'verified';
     $act = $verified ? 'person_link' : 'member_verify';
-    $out .= '<h2>교인 확인</h2>';
+    $out .= '<section class="card"><h2>' . icon('user-check') . '교인 확인</h2>';
     if (!$verified) {
         $out .= $acc['member_status'] === 'requested'
             ? '<p class="sub">' . h(fmt_dt($acc['member_requested_at'])) . '에 확인을 요청했습니다. 본인인지 확인한 뒤 교적의 교인과 연결해 주세요.</p>'
@@ -157,86 +158,95 @@ if ($canAcc) {
     if (cm_people_available()) {
         $pq = in_get('pq', 30);
         $out .= '<form method="get" action="' . h(url('/admin/account')) . '" class="search"><input type="hidden" name="id" value="' . $id . '">'
-            . '<label class="sr" for="pq">교인 이름</label><input id="pq" type="search" name="pq" value="' . h($pq !== '' ? $pq : ($verified ? '' : $acc['name'])) . '" placeholder="교인 이름"><button class="btn" type="submit">교적에서 찾기</button></form>';
+            . '<label class="sr" for="pq">교인 이름</label><span class="control">' . icon('search') . '<input id="pq" type="search" name="pq" value="' . h($pq !== '' ? $pq : ($verified ? '' : $acc['name'])) . '" placeholder="교인 이름"></span><button class="btn" type="submit">교적에서 찾기</button></form>';
         if ($pq !== '') {
             $list = cm_search_people($pq);
             $lis = '';
             foreach ($list as $p) {
                 $taken = $p['linked_account'] !== null && (int)$p['linked_account'] !== $id;
-                $lis .= '<li class="row-between"><span>' . h(cm_person_label($p)) . ($taken ? ' <span class="tag warn">다른 계정과 연결됨</span>' : '') . '</span>'
-                    . ($taken || $p['id'] === $acc['person_id'] ? '' : post_button($self, $verified ? '이 교인으로 연결' : '교인 확인하고 연결', ['act' => $act, 'person_id' => $p['id']], 'btn small primary')) . '</li>';
+                $lis .= '<li><span class="grow">' . h(cm_person_label($p)) . ($taken ? ' <span class="tag warn">다른 계정과 연결됨</span>' : '') . '</span>'
+                    . ($taken || $p['id'] === $acc['person_id'] ? '' : post_button($self, $verified ? '이 교인으로 연결' : '교인 확인하고 연결', ['act' => $act, 'person_id' => $p['id']], 'btn small primary', '', 'link')) . '</li>';
             }
             $out .= $lis !== '' ? '<ul class="list">' . $lis . '</ul>' : '<p class="muted">교적에서 찾지 못했습니다.</p>';
         }
-        if (!$verified) $out .= '<div class="actions">' . post_button($self, '교적과 연결하지 않고 교인 확인', ['act' => 'member_verify', 'person_id' => ''], 'btn') . '</div>';
+        if (!$verified) $out .= '<div class="actions">' . post_button($self, '교적과 연결하지 않고 교인 확인', ['act' => 'member_verify', 'person_id' => ''], 'btn', '', 'user-check') . '</div>';
     } else {
         $out .= '<form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="' . $act . '">'
             . field($verified ? '교적 교인 번호' : '교적 교인 번호 (선택)', 'person_id', (string)($acc['person_id'] ?? ''), 'text', ['maxlength' => 36])
-            . '<button class="btn' . ($verified ? '' : ' primary') . '" type="submit">' . ($verified ? '연결 저장' : '교인 확인') . '</button></form>';
+            . '<button class="btn' . ($verified ? '' : ' primary') . '" type="submit">' . icon($verified ? 'save' : 'user-check') . ($verified ? '연결 저장' : '교인 확인') . '</button></form>';
     }
     if ($verified) {
         $out .= '<div class="actions">'
-            . ($acc['person_id'] !== null && cm_people_available() ? post_button($self, '교적 연결 해제', ['act' => 'person_link', 'person_id' => ''], 'btn') : '')
-            . post_button($self, '교인 확인 취소', ['act' => 'member_unverify'], 'btn danger', '교인 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?') . '</div>';
+            . ($acc['person_id'] !== null && cm_people_available() ? post_button($self, '교적 연결 해제', ['act' => 'person_link', 'person_id' => ''], 'btn', '', 'unlink') : '')
+            . post_button($self, '교인 확인 취소', ['act' => 'member_unverify'], 'btn danger', '교인 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?', 'user-x') . '</div>';
     }
+    $out .= '</section>';
 }
 
 // 프로그램 사용 허가
 $grants = grants_of($id);
 $apps = all_apps();
 if ($apps) {
-    $trs = '';
+    $lis = '';
     foreach ($apps as $app) {
         $g = $grants[$app['code']] ?? null;
         $a = app_access($acc, $app, $g);
-        $state = $a['allowed'] ? '<span class="tag ok">사용 가능</span>' : '<span class="muted">' . h(RajuAuthClient::denyMessage($a['reason'], $app['name'])) . '</span>';
-        if ($a['manager']) $state .= ' <span class="tag strong">책임자</span>';
+        [$kind, $mark, $text] = $a['allowed'] ? ['ok', 'check', '사용 가능'] : match ($a['reason']) {
+            'app_disabled' => ['', 'ban', '프로그램 사용 안 함'],
+            'grant_suspended' => ['bad', 'ban', '사용 정지'],
+            'grant_requested' => ['warn', 'clock', '신청 확인 중'],
+            'member_unverified' => ['', 'lock-keyhole', '교인 확인 필요'],
+            'account_inactive' => ['bad', 'ban', '계정 사용 불가'],
+            default => ['', 'x', '허가 없음'],
+        };
+        $state = '<span class="tag ' . $kind . '">' . icon($mark) . $text . '</span>';
+        if ($a['manager']) $state .= ' <span class="tag strong">' . icon('shield-check') . '책임자</span>';
         $btns = '';
         if (can_manage_app($me, $app['code']) && !$isSelf) {
             $f = ['app' => $app['code']];
             $gs = $g['status'] ?? null;
-            if ($gs !== 'active' && ($app['signup_mode'] === 'approval' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary');
-            if ($gs !== 'suspended') $btns .= post_button($self, '사용 정지', $f + ['act' => 'grant_suspend'], 'btn small');
-            if ($g) $btns .= post_button($self, $gs === 'requested' ? '신청 거절' : '기록 삭제', $f + ['act' => 'grant_remove'], 'btn small');
+            if ($gs !== 'active' && ($app['signup_mode'] === 'approval' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary', '', 'check');
+            if ($gs !== 'suspended') $btns .= post_button($self, '사용 정지', $f + ['act' => 'grant_suspend'], 'btn small', '', 'ban');
+            if ($g) $btns .= post_button($self, $gs === 'requested' ? '신청 거절' : '기록 삭제', $f + ['act' => 'grant_remove'], 'btn small', '', $gs === 'requested' ? 'x' : 'trash-2');
             if (is_super($me) && !is_super($acc)) {
                 $btns .= (int)($g['is_manager'] ?? 0) === 1
-                    ? post_button($self, '책임자 해제', $f + ['act' => 'app_manager_unset'], 'btn small')
-                    : post_button($self, '책임자 지정', $f + ['act' => 'app_manager_set'], 'btn small');
+                    ? post_button($self, '책임자 해제', $f + ['act' => 'app_manager_unset'], 'btn small', '', 'user-x')
+                    : post_button($self, '책임자 지정', $f + ['act' => 'app_manager_set'], 'btn small', '', 'shield-check');
             }
         }
-        $trs .= '<tr><td>' . h($app['name']) . '<div class="muted small">' . h(MODE_LABELS[$app['signup_mode']]) . (!(int)$app['enabled'] ? ' · 사용 안 함' : '') . '</div></td>'
-            . '<td>' . ($g ? h(GRANT_LABELS[$g['status']]) : '-') . '</td><td>' . $state . '</td><td class="btns">' . $btns . '</td></tr>';
+        $lis .= '<li>' . app_icon($app['code']) . '<span class="grow"><span><b>' . h($app['name']) . '</b> ' . $state . '</span>'
+            . '<span class="muted small">' . h(MODE_LABELS[$app['signup_mode']]) . ($g ? ' · 허가 기록: ' . h(GRANT_LABELS[$g['status']]) : '') . (!(int)$app['enabled'] ? ' · 사용 안 함' : '') . '</span></span>'
+            . ($btns !== '' ? '<span class="btns">' . $btns . '</span>' : '') . '</li>';
     }
-    $out .= '<h2>프로그램 사용 허가</h2><p class="sub">세부 역할(교적 등급, 재정 역할, 부서 역할 …)은 각 프로그램에서 정합니다.</p>'
-        . '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>프로그램</th><th>허가</th><th>지금</th><th></th></tr></thead><tbody>' . $trs . '</tbody></table></div>';
+    $out .= section_card('프로그램 사용 허가', 'layout-grid', '<p class="muted small">세부 역할(교적 등급, 재정 역할, 부서 역할 …)은 각 프로그램에서 정합니다.</p><ul class="list grants">' . $lis . '</ul>');
 }
 
 // 계정 관리
 if ($canAcc && !$isSelf) {
-    $out .= '<h2>계정</h2><div class="actions">'
-        . post_button($self, '임시 비밀번호 발급', ['act' => 'temp_password'], 'btn', '임시 비밀번호를 만들면 지금 비밀번호는 쓸 수 없고 모든 로그인이 끝납니다. 만들까요?')
+    $out .= section_card('계정', 'user-round', '<div class="btns-left">'
+        . post_button($self, '임시 비밀번호 발급', ['act' => 'temp_password'], 'btn', '임시 비밀번호를 만들면 지금 비밀번호는 쓸 수 없고 모든 로그인이 끝납니다. 만들까요?', 'key-round') . ' '
         . ($acc['status'] === 'active'
-            ? post_button($self, '계정 정지', ['act' => 'suspend'], 'btn danger', '정지하면 모든 프로그램에서 바로 로그아웃되고 로그인할 수 없습니다. 정지할까요?')
-            : post_button($self, '다시 사용', ['act' => 'activate'], 'btn'))
-        . '</div>';
+            ? post_button($self, '계정 정지', ['act' => 'suspend'], 'btn danger', '정지하면 모든 프로그램에서 바로 로그아웃되고 로그인할 수 없습니다. 정지할까요?', 'ban')
+            : post_button($self, '다시 사용', ['act' => 'activate'], 'btn', '', 'rotate-ccw'))
+        . '</div>');
 }
 if (is_super($me)) {
-    $out .= '<h2>관리 역할</h2><div class="actions">'
+    $out .= section_card('관리 역할', 'shield-check', '<p class="muted small">계정 담당: 교인 확인, 임시 비밀번호 발급, 일반 계정 정지. 최고관리자도 재정의 개인별 헌금처럼 민감한 자료는 그 프로그램에서 역할을 따로 받아야 봅니다.</p><div>'
         . (is_super($acc)
-            ? post_button($self, '최고관리자 해제', ['act' => 'super_unset'], 'btn', '최고관리자를 해제할까요?')
-            : post_button($self, '최고관리자로 지정', ['act' => 'super_set'], 'btn', '최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 지정할까요?'))
+            ? post_button($self, '최고관리자 해제', ['act' => 'super_unset'], 'btn', '최고관리자를 해제할까요?', 'user-x')
+            : post_button($self, '최고관리자로 지정', ['act' => 'super_set'], 'btn', '최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 지정할까요?', 'shield-check')) . ' '
         . ((int)$acc['is_account_manager']
-            ? post_button($self, '계정 담당 해제', ['act' => 'manager_unset'], 'btn')
-            : post_button($self, '계정 담당으로 지정', ['act' => 'manager_set'], 'btn'))
-        . '</div><p class="muted small">계정 담당: 교인 확인, 임시 비밀번호 발급, 일반 계정 정지. 최고관리자도 재정의 개인별 헌금처럼 민감한 자료는 그 프로그램에서 역할을 따로 받아야 봅니다.</p>';
+            ? post_button($self, '계정 담당 해제', ['act' => 'manager_unset'], 'btn', '', 'user-x')
+            : post_button($self, '계정 담당으로 지정', ['act' => 'manager_set'], 'btn', '', 'user-check'))
+        . '</div>');
 }
 if ($canAcc) {
-    $out .= '<h2>메모</h2><form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="note">'
+    $out .= section_card('메모', 'scroll-text', '<form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="note">'
         . field('담당자 메모 (본인에게 보이지 않음)', 'note', $acc['note'], 'text', ['maxlength' => 255])
-        . '<button class="btn" type="submit">저장</button></form>';
+        . '<button class="btn" type="submit">' . icon('save') . '저장</button></form>');
 }
 
-render($acc['name'] . ' · 계정', $out, true);
+render_app($acc['name'] . ' · 계정', $out, admin_tabs($me, 'accounts'));
 
 /** 교인 번호가 올바른가, 다른 계정과 이미 연결되지 않았는가. 문제가 없으면 빈 글. */
 function person_link_error(string $pid, int $accountId): string

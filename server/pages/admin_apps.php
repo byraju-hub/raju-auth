@@ -42,21 +42,20 @@ foreach (all_apps() as $app) {
     $mlist = $managers ? implode(', ', array_map(fn($m) => '<a href="' . h(url('/admin/account', ['id' => $m['id']])) . '">' . h($m['name']) . '</a>', $managers)) : '<span class="muted">없음 (최고관리자가 관리)</span>';
     $counts = row('SELECT SUM(status = \'active\') AS active, SUM(status = \'requested\') AS requested FROM ' . t('grants') . ' WHERE app_code = ?', [$app['code']]);
     $levelOpts = array_map(fn($l) => $l, LEVEL_LABELS);
-    $cards .= '<section class="panel"><h2>' . h($app['name']) . ' <span class="muted mono">' . h($app['code']) . '</span></h2>'
+    $cards .= '<section class="card"><div class="app-head">' . app_icon($app['code'], 'lg') . '<div class="grow"><h2>' . h($app['name']) . ' <span class="tag mono">' . h($app['code']) . '</span>' . ((int)$app['enabled'] ? '' : ' <span class="tag bad">사용 안 함</span>') . '</h2>'
         . '<p class="muted small">주소 ' . h($app['base_path']) . ' · 버전 ' . h($app['app_version'] ?: '-') . ' · 허가 ' . (int)$counts['active'] . '명' . ((int)$counts['requested'] ? ' · 신청 ' . (int)$counts['requested'] . '명' : '') . '</p>'
-        . '<p class="small">책임자: ' . $mlist . '</p>'
+        . '<p class="small">책임자: ' . $mlist . '</p></div></div>'
         . '<form method="post" action="' . h(url('/admin/apps')) . '" class="grid3">' . csrf_field() . '<input type="hidden" name="app" value="' . h($app['code']) . '">'
         . select_field('들어갈 때 보안 수준', 'required_level', array_map('strval', $levelOpts), (string)$app['required_level'])
         . select_field('가입한 사람', 'signup_mode', MODE_LABELS, $app['signup_mode'])
         . field('순서', 'sort_order', (string)$app['sort_order'], 'number', ['min' => 0, 'max' => 9999])
-        . checkbox('사용', 'enabled', (bool)$app['enabled'])
-        . '<div class="actions"><button class="btn primary" type="submit">저장</button></div></form>'
+        . '<div class="foot">' . checkbox('사용', 'enabled', (bool)$app['enabled']) . '<button class="btn primary" type="submit">' . icon('save') . '저장</button></div></form>'
         . invites_html($app) . '</section>';
 }
 
-render('프로그램', admin_tabs($me, 'apps') . '<h1>프로그램</h1>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '') . ($newInvite !== '' ? notice('ok', $newInvite) : '')
-    . '<p class="sub">각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.</p>'
-    . ($cards !== '' ? $cards : '<p class="muted">아직 등록된 프로그램이 없습니다.</p>'), true);
+render_app('프로그램', '<div class="head"><div class="grow"><h1>프로그램</h1></div></div>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '') . ($newInvite !== '' ? notice('ok', $newInvite) : '')
+    . notice('info', '각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.')
+    . ($cards !== '' ? $cards : section_card('', '', empty_state('아직 등록된 프로그램이 없습니다.', 'layout-grid'))), admin_tabs($me, 'apps'));
 
 /** 이 프로그램의 쓸 수 있는 초대와 새 초대 만들기 */
 function invites_html(array $app): string
@@ -67,12 +66,13 @@ function invites_html(array $app): string
     foreach ($ra->invites() as $i) {
         $names[$i['created_by']] ??= $i['created_by'] ? (string)val('SELECT name FROM ' . t('accounts') . ' WHERE id = ?', [$i['created_by']]) : '';
         $what = $i['note'] !== '' ? $i['note'] : ($i['payload'] ? '프로그램에서 만든 초대' : '초대');
-        $lis .= '<li class="row-between"><span>' . h($what) . ' <span class="muted small">' . h($names[$i['created_by']]) . ' · ' . h(substr((string)$i['expires_at'], 0, 10)) . '까지 · ' . $i['used_count'] . '/' . $i['max_uses'] . '</span></span>'
-            . post_button(url('/admin/apps'), '거두기', ['act' => 'invite_revoke', 'app' => $app['code'], 'invite' => (string)$i['id']], 'btn small') . '</li>';
+        $lis .= '<li><span class="grow">' . h($what) . '<span class="muted small">' . h($names[$i['created_by']]) . ' · ' . h(substr((string)$i['expires_at'], 0, 10)) . '까지 · ' . $i['used_count'] . '/' . $i['max_uses'] . '</span></span>'
+            . post_button(url('/admin/apps'), '거두기', ['act' => 'invite_revoke', 'app' => $app['code'], 'invite' => (string)$i['id']], 'btn small', '', 'x') . '</li>';
     }
-    return '<h3 class="small">초대 링크</h3><p class="muted small">링크로 가입하거나 수락하면 교인 확인과 이 프로그램의 사용 허가가 함께 됩니다.</p>'
+    $n = substr_count($lis, '<li>');
+    return '<details class="more"' . ($n ? ' open' : '') . '><summary>' . icon('link') . '초대 링크' . ($n ? ' <span class="tag">' . $n . '</span>' : '') . icon('chevron-right') . '</summary><p class="muted small">링크로 가입하거나 수락하면 교인 확인과 이 프로그램의 사용 허가가 함께 됩니다.</p>'
         . ($lis !== '' ? '<ul class="list">' . $lis . '</ul>' : '')
         . '<form method="post" action="' . h(url('/admin/apps')) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="invite_create"><input type="hidden" name="app" value="' . h($app['code']) . '">'
         . field('메모', 'note', '', 'text', ['maxlength' => 100, 'placeholder' => '예: 재정부 새 위원']) . field('기간(일)', 'days', '7', 'number', ['min' => 1, 'max' => 90])
-        . field('쓸 수 있는 횟수', 'max_uses', '1', 'number', ['min' => 1, 'max' => 500]) . '<button class="btn" type="submit">초대 링크 만들기</button></form>';
+        . field('쓸 수 있는 횟수', 'max_uses', '1', 'number', ['min' => 1, 'max' => 500]) . '<button class="btn" type="submit">' . icon('plus') . '초대 링크 만들기</button></form></details>';
 }

@@ -8,11 +8,11 @@ declare(strict_types=1);
 $tok = in_get('t', 100);
 $inv = find_invite($tok);
 if (!$inv || !(int)$inv['app_enabled']) {
-    render('초대 링크', '<h1>초대 링크를 쓸 수 없습니다</h1><p class="sub">기간이 지났거나, 정해진 횟수만큼 쓰였거나, 보낸 분이 거두었습니다. 새 링크를 요청해 주세요.</p><p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+    render('초대 링크', hero_icon('unlink', 'warn') . '<h1>초대 링크를 쓸 수 없습니다</h1><p class="sub">기간이 지났거나, 정해진 횟수만큼 쓰였거나, 보낸 분이 거두었습니다. 새 링크를 요청해 주세요.</p><p><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a></p>');
 }
 $self = url('/invite', ['t' => $tok]);
 $go = url('/login', ['app' => $inv['app_code']]);
-$intro = '<h1>' . h($inv['app_name']) . ' 초대</h1><p class="sub">' . ($inv['creator_name'] ? '<b>' . h($inv['creator_name']) . '</b>님이 ' : '') . '<b>' . h($inv['app_name']) . '</b>에 초대했습니다.'
+$intro = app_icon($inv['app_code'], 'lg') . '<h1>' . h($inv['app_name']) . ' 초대</h1><p class="sub">' . ($inv['creator_name'] ? '<b>' . h($inv['creator_name']) . '</b>님이 ' : '') . '<b>' . h($inv['app_name']) . '</b>에 초대했습니다.'
     . ($inv['note'] !== '' ? ' (' . h($inv['note']) . ')' : '') . '</p>';
 $sess = current_session();
 $error = '';
@@ -46,13 +46,13 @@ $err = $error !== '' ? notice('err', h($error)) : '';
 if ($sess) {
     render('초대', $intro . $err . '<p>' . h($sess['name']) . '(' . h($sess['login_id']) . ') 계정으로 받습니다.</p>'
         . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="accept">'
-        . '<div class="actions"><button class="btn primary" type="submit">초대 받고 들어가기</button></div></form>'
-        . '<div class="actions">' . post_button(url('/logout', ['next' => $self]), '다른 계정으로 받기', [], 'linkbtn') . '</div>');
+        . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('check') . '초대 받고 들어가기</button></div></form>'
+        . '<div class="links"><span>' . post_button(url('/logout', ['next' => $self]), '다른 계정으로 받기', [], 'linkbtn', '', 'log-out') . '</span></div>');
 }
 
 $min = (int)setting('password_min');
 render('초대', $intro . $err
-    . '<p><a class="btn" href="' . h(url('/login', ['next' => $self])) . '">이미 계정이 있어요. 로그인하고 받기</a></p>'
+    . '<p><a class="btn" href="' . h(url('/login', ['next' => $self])) . '">' . icon('log-in') . '이미 계정이 있어요. 로그인하고 받기</a></p>'
     . '<h2>처음이면 가입하고 받기</h2>'
     . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="signup">'
     . field('이름', 'name', in_post('name', 50), 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
@@ -61,4 +61,4 @@ render('초대', $intro . $err
     . field('비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
     . field('휴대전화 (선택)', 'phone', in_post('phone', 30), 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
     . field('이메일 (권장)', 'email', in_post('email', 190), 'email', ['autocomplete' => 'email', 'maxlength' => 190])
-    . '<div class="actions"><button class="btn primary wide" type="submit">가입하고 들어가기</button></div></form>');
+    . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('user-plus') . '가입하고 들어가기</button></div></form>');

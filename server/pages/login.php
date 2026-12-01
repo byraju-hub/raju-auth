@@ -11,7 +11,7 @@ $appCode = in_get('app', 20);
 $app = null;
 if ($appCode !== '') {
     $app = app_by_code($appCode);
-    if (!$app) render('알 수 없는 프로그램', '<h1>알 수 없는 프로그램입니다</h1><p class="sub">이 프로그램은 raju-auth 에 등록되어 있지 않습니다. 담당자에게 알려 주세요.</p><p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+    if (!$app) render('알 수 없는 프로그램', hero_icon('circle-alert', 'warn') . '<h1>알 수 없는 프로그램입니다</h1><p class="sub">이 프로그램은 raju-auth 에 등록되어 있지 않습니다. 담당자에게 알려 주세요.</p><p><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a></p>');
 }
 $return = $app ? app_return($app, in_get('return', 2000)) : '';
 $nextIn = $app ? null : safe_local_next(in_get('next', 2000));
@@ -81,24 +81,24 @@ if ($sess) {
             $msg = RajuAuthClient::denyMessage($access['reason'], (string)$app['name']);
             $extra = '';
             if ($access['reason'] === 'no_grant' && $sess['member_status'] === 'verified') {
-                $extra = post_button(url('/'), $app['name'] . ' 사용 신청', ['act' => 'request_grant', 'app' => $app['code']], 'btn primary');
+                $extra = post_button(url('/'), $app['name'] . ' 사용 신청', ['act' => 'request_grant', 'app' => $app['code']], 'btn primary', '', 'send');
             } elseif ($access['reason'] === 'member_unverified' || ($access['reason'] === 'no_grant' && $sess['member_status'] !== 'verified')) {
                 $extra = '<p class="sub">먼저 <a href="' . h(url('/')) . '">첫 화면</a>에서 교인 확인을 요청해 주세요. 담당자가 확인한 뒤 사용을 신청할 수 있습니다.</p>';
             }
-            render('사용 허가 필요', '<h1>' . h($app['name']) . '</h1>' . notice('warn', h($msg)) . $extra
-                . '<div class="actions"><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a>'
-                . post_button(url('/logout', ['next' => $self]), '다른 계정으로 로그인', [], 'btn') . '</div>');
+            render('사용 허가 필요', app_icon($app['code'], 'lg') . '<h1>' . h($app['name']) . '</h1>' . notice('warn', h($msg)) . $extra
+                . '<div class="actions"><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a>'
+                . post_button(url('/logout', ['next' => $self]), '다른 계정으로 로그인', [], 'btn', '', 'log-out') . '</div>');
         }
     }
 
     if (!level_ok($sess, $need)) {
         $what = $app ? h($app['name']) . '에 들어가기 전에' : '이 화면을 열기 전에';
-        render('비밀번호 확인', '<h1>비밀번호 확인</h1><p class="sub">' . h($sess['name']) . '님, 보안을 위해 ' . $what . ' 비밀번호를 다시 입력해 주세요.</p>' . $err
+        render('비밀번호 확인', hero_icon('key-round') . '<h1>비밀번호 확인</h1><p class="sub">' . h($sess['name']) . '님, 보안을 위해 ' . $what . ' 비밀번호를 다시 입력해 주세요.</p>' . $err
             . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="reauth">'
             . '<input type="text" name="username" value="' . h($sess['login_id']) . '" autocomplete="username" hidden>'
             . field('비밀번호', 'password', '', 'password', ['autocomplete' => 'current-password', 'required' => true, 'autofocus' => true])
-            . '<div class="actions"><button class="btn primary" type="submit">확인</button></div></form>'
-            . '<div class="actions">' . post_button(url('/logout', ['next' => $self]), '다른 계정으로 로그인', [], 'linkbtn') . '</div>');
+            . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('check') . '확인</button></div></form>'
+            . '<div class="links"><span>' . post_button(url('/logout', ['next' => $self]), '다른 계정으로 로그인', [], 'linkbtn', '', 'log-out') . '</span></div>');
     }
 
     if ($app) send_with_ticket($sess, $app, $return);
@@ -108,16 +108,16 @@ if ($sess) {
 
 // ===== 로그인 화면 =====
 $forgot = mail_enabled()
-    ? '<a href="' . h(url('/forgot')) . '">비밀번호를 잊었어요</a>'
-    : '<span class="muted">비밀번호를 잊었으면 담당자에게 임시 비밀번호를 요청하세요.</span>';
-$signup = setting('signup_enabled') ? '<a href="' . h(url('/signup', $keep)) . '">처음이세요? 가입하기</a>' : '';
+    ? '<a href="' . h(url('/forgot')) . '">' . icon('key-round') . '비밀번호를 잊었어요</a>'
+    : '<span class="muted">' . icon('key-round') . '비밀번호를 잊었으면 담당자에게 임시 비밀번호를 요청하세요.</span>';
+$signup = setting('signup_enabled') ? '<a href="' . h(url('/signup', $keep)) . '">' . icon('user-plus') . '처음이세요? 가입하기</a>' : '';
 $demoHint = in_get('demo', 1) === '1' && demo_account() ? notice('info', '체험 계정: 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>') : '';
 $intro = $app ? '<p class="sub"><b>' . h($app['name']) . '</b>에 들어가려면 로그인해 주세요.</p>' : '<p class="sub">한 계정으로 교회의 모든 프로그램을 씁니다.</p>';
 
-render('로그인', '<h1>로그인</h1>' . $intro . flash_html() . $demoHint . $err
+render('로그인', ($app ? app_icon($app['code'], 'lg') : '') . '<h1>로그인</h1>' . $intro . flash_html() . $demoHint . $err
     . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="login">'
     . field('아이디', 'login_id', in_post('login_id', 50) ?: ($demoHint !== '' ? DEMO_LOGIN : ''), 'text', ['autocomplete' => 'username', 'required' => true, 'autofocus' => true, 'autocapitalize' => 'none', 'spellcheck' => 'false'])
     . field('비밀번호', 'password', '', 'password', ['autocomplete' => 'current-password', 'required' => true])
     . checkbox('로그인 유지 (' . (int)setting('remember_days') . '일)', 'remember', !empty($_POST['remember']), '공용 컴퓨터에서는 고르지 마세요. 교적·재정 같은 업무 프로그램은 들어갈 때 비밀번호를 다시 묻습니다.')
-    . '<div class="actions"><button class="btn primary wide" type="submit">로그인</button></div></form>'
+    . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('log-in') . '로그인</button></div></form>'
     . '<div class="links">' . $signup . $forgot . '</div>');

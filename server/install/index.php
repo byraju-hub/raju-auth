@@ -24,14 +24,14 @@ function install_page(string $title, string $content, int $step = 0): never
         $nav = '<ol class="steps">';
         foreach ($steps as $i => $s) {
             $n = $i + 1;
-            $nav .= '<li class="' . ($n < $step ? 'done' : ($n === $step ? 'on' : '')) . '">' . $n . '. ' . h($s) . '</li>';
+            $nav .= '<li class="' . ($n < $step ? 'done' : ($n === $step ? 'on' : '')) . '"' . ($n === $step ? ' aria-current="step"' : '') . '>' . $n . '. ' . h($s) . '</li>';
         }
         $nav .= '</ol>';
     }
     echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-        . '<title>' . h($title) . ' · raju-auth 설치</title><link rel="stylesheet" href="' . h($base) . '/assets/auth.css?v=' . AU_VERSION . '"></head><body><div class="wrap">'
-        . '<header class="brand"><span class="home"><span class="mark" aria-hidden="true">R</span><span class="names"><span class="site">raju-auth</span><span class="sub">통합 로그인 · 설치</span></span></span></header>'
-        . $nav . '<main class="card">' . $content . '</main></div></body></html>';
+        . '<title>' . h($title) . ' · raju-auth 설치</title><link rel="stylesheet" href="' . h($base) . '/assets/auth.css?v=' . AU_VERSION . '"></head><body class="narrow guest">'
+        . '<header class="bar"><div class="bar-in"><span class="home"><span class="mark">' . icon('church') . '</span><span class="names"><span class="site">raju-auth</span><span class="sub">통합 로그인 설치</span></span></span></div></header>'
+        . '<div class="wrap">' . $nav . '<main class="card solo">' . $content . '</main></div></body></html>';
     exit;
 }
 
@@ -45,7 +45,7 @@ if (is_file(AU_DATA . '/config.php')) {
     } catch (Throwable $e) {
         $msg = notice('err', '데이터베이스를 새 버전으로 바꾸지 못했습니다. (' . h(preg_replace('/\s+/', ' ', mb_substr($e->getMessage(), 0, 160))) . ')');
     }
-    install_page('이미 설치됨', $msg . '<h1>이미 설치되어 있습니다</h1><p class="sub">raju-auth ' . h(AU_VERSION) . ' · 연결 규칙 ' . RajuAuthClient::CONTRACT . '. 다시 설치하려면 서버의 <b>data/config.php</b> 를 지운 뒤 이 화면을 다시 여세요. (데이터베이스의 자료는 지워지지 않습니다.)</p><p><a class="btn primary" href="' . h($base) . '/">로그인 화면으로</a></p>');
+    install_page('이미 설치됨', $msg . '<h1>이미 설치되어 있습니다</h1><p class="sub">raju-auth ' . h(AU_VERSION) . ' · 연결 규칙 ' . RajuAuthClient::CONTRACT . '. 다시 설치하려면 서버의 <b>data/config.php</b> 를 지운 뒤 이 화면을 다시 여세요. (데이터베이스의 자료는 지워지지 않습니다.)</p><p><a class="btn primary" href="' . h($base) . '/">' . icon('log-in') . '로그인 화면으로</a></p>');
 }
 
 $S = &$_SESSION['inst'];
@@ -179,7 +179,7 @@ if ($step === 1) {
         $rows .= '<tr><td>' . h($label) . '</td><td class="' . ($okk ? 'good' : ($must ? 'bad' : 'warn')) . '">' . h((string)$value) . '</td></tr>';
     }
     install_page('환경 점검', $err . '<h1>환경을 점검합니다</h1><p class="sub">이 서버에서 raju-auth 가 동작할 수 있는지 확인합니다.</p><table class="tbl">' . $rows . '</table>'
-        . '<form method="post">' . $icsrf() . '<input type="hidden" name="act" value="check"><div class="actions"><button class="btn primary" type="submit"' . ($blocked ? ' disabled' : '') . '>다음: 데이터베이스</button></div></form>', 1);
+        . '<form method="post">' . $icsrf() . '<input type="hidden" name="act" value="check"><div class="actions"><button class="btn primary" type="submit"' . ($blocked ? ' disabled' : '') . '>다음: 데이터베이스' . icon('chevron-right') . '</button></div></form>', 1);
 }
 
 if ($step === 2) {
@@ -189,7 +189,7 @@ if ($step === 2) {
         . field('접속 주소', 'host', $f['host']) . field('데이터베이스 이름', 'name', $f['name']) . field('아이디', 'user', $f['user'])
         . field('비밀번호', 'pass', '', 'password', ['autocomplete' => 'new-password'])
         . field('표 이름 앞글자', 'prefix', $f['prefix'], 'text', [], 'raju-auth 의 모든 표 이름 앞에 붙습니다. 기본값 <b>au_</b> 를 그대로 쓰세요. 다른 프로그램이 이 값으로 raju-auth 를 찾습니다.')
-        . '<div class="actions"><button class="btn" type="submit" name="act" value="back" formnovalidate>이전</button><button class="btn primary" type="submit">연결 확인하고 다음</button></div></form>', 2);
+        . '<div class="actions"><button class="btn" type="submit" name="act" value="back" formnovalidate>' . icon('arrow-left') . '이전</button><button class="btn primary" type="submit">' . icon('database') . '연결 확인하고 다음</button></div></form>', 2);
 }
 
 if ($step === 3) {
@@ -206,10 +206,10 @@ if ($step === 3) {
         . field('아이디', 'login', $a['login'], 'text', ['autocomplete' => 'username'])
         . field('비밀번호', 'pw', '', 'password', ['autocomplete' => 'new-password'], '8자 이상')
         . field('비밀번호 확인', 'pw2', '', 'password', ['autocomplete' => 'new-password'])
-        . '<div class="actions"><button class="btn" type="submit" name="act" value="back" formnovalidate>이전</button><button class="btn primary" type="submit">설치하기</button></div></form>', 3);
+        . '<div class="actions"><button class="btn" type="submit" name="act" value="back" formnovalidate>' . icon('arrow-left') . '이전</button><button class="btn primary" type="submit">' . icon('check') . '설치하기</button></div></form>', 3);
 }
 
 unset($_SESSION['inst']);
-install_page('완료', '<h1>설치가 끝났습니다</h1>' . notice('ok', '데이터베이스 표를 만들고 최고관리자 계정을 등록했습니다.')
+install_page('완료', hero_icon('circle-check', 'ok') . '<h1>설치가 끝났습니다</h1>' . notice('ok', '데이터베이스 표를 만들고 최고관리자 계정을 등록했습니다.')
     . '<p class="sub">이제 각 raju 프로그램을 설치하면 이 로그인을 함께 씁니다. 방금 만든 아이디로 로그인하세요.</p>'
-    . '<p><a class="btn primary" href="' . h($base) . '/login">로그인하러 가기</a></p>', 4);
+    . '<p><a class="btn primary" href="' . h($base) . '/login">' . icon('log-in') . '로그인하러 가기</a></p>', 4);
