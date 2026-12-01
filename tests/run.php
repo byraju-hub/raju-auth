@@ -458,6 +458,18 @@ foreach (require $ROOT . '/server/migrations/004_site_kind.php' as $sql) pdo()->
 ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === false, '본인 전용이 없으면 교회 그대로');
 pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code = 'open1'");
 
+section('10-2. 로그인 표시');
+$W = new Browser('who');
+$csrf = preg_match('/name="csrf" value="([^"]+)"/', $W->get('/auth/login')['body'], $mw) ? $mw[1] : '';
+$r = $W->req('POST', '/auth/login', ['act' => 'login', 'login_id' => 'admin', 'password' => 'admin-pass-1', 'csrf' => $csrf]);
+$sid = (int)pdo()->query("SELECT id FROM au_sessions WHERE account_id = $Aid ORDER BY id DESC LIMIT 1")->fetchColumn();
+$secret = (require $WWW . '/auth/data/config.php')['secret'];
+$jar = (new ReflectionProperty(Browser::class, 'jar'))->getValue($W);
+$who = hash_hmac('sha256', 'who|' . $sid, $secret);
+ok($r['status'] === 303 && str_contains((string)file_get_contents($jar), "	/	") && str_contains((string)file_get_contents($jar), "au_who	$who"), '로그인하면 사이트 전체에 지금 세션의 표시가 생김', file_get_contents($jar));
+$W->submit('/auth/', '/auth/logout', []);
+ok(!str_contains((string)file_get_contents($jar), "au_who	$who"), '로그아웃하면 표시가 지워짐', file_get_contents($jar));
+
 section('11. 화면');
 pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
 foreach (['/auth/', '/auth/me', '/auth/password', '/auth/admin/accounts', '/auth/admin/accounts?f=member', '/auth/admin/accounts?f=grant&q=' . rawurlencode('김'), '/auth/admin/accounts?f=staff',

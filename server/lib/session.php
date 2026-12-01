@@ -5,6 +5,23 @@ declare(strict_types=1);
 // 각 프로그램은 같은 표를 요청마다 읽으므로, 여기서 세션을 끝내면(revoked_at) 모든 프로그램에서 함께 끝난다.
 
 const AU_SESSION_COOKIE = 'au_sid';
+// "지금 이 브라우저에 로그인한 세션" 표시. 사이트 전체(/)에 보내지만 로그인 값이 아니다(세션 번호의 서명일 뿐).
+// 자기 쿠키를 오래 두는 프로그램은 이 값이 맞을 때만 열어, 브라우저를 닫았거나 다른 계정으로 바꾼 뒤에 이전 계정으로 열리지 않게 한다.
+const AU_WHO_COOKIE = 'au_who';
+
+function who_value(int $sessionId): string
+{
+    return hash_hmac('sha256', 'who|' . $sessionId, (string)au_config()['secret']);
+}
+
+/** @param int $expires 로그인 쿠키와 같은 만료 (0 = 브라우저를 닫을 때까지) */
+function set_who_cookie(int $sessionId, int $expires): void
+{
+    $v = who_value($sessionId);
+    if (($_COOKIE[AU_WHO_COOKIE] ?? '') === $v) return;
+    setcookie(AU_WHO_COOKIE, $v, ['path' => '/'] + cookie_opts($expires));
+    $_COOKIE[AU_WHO_COOKIE] = $v;
+}
 
 /** @return array|null 지금 로그인한 세션 (계정 정보를 a_ 없이 함께 담음). 끝났거나 없으면 null. */
 function current_session(): ?array
@@ -14,7 +31,7 @@ function current_session(): ?array
     $tok = (string)($_COOKIE[AU_SESSION_COOKIE] ?? '');
     if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $tok)) return $s = null;
     $r = row(
-        'SELECT s.id AS session_id, s.remember, s.created_at AS session_created, s.reauth_at,
+        'SELECT s.id AS session_id, s.remember, UNIX_TIMESTAMP(s.expires_at) AS session_expires, s.created_at AS session_created, s.reauth_at,
                 (s.last_seen_at < NOW() - INTERVAL 60 SECOND) AS seen_stale,
                 (s.reauth_at IS NOT NULL AND s.reauth_at >= NOW() - INTERVAL ? HOUR
                     AND s.l2_active_at IS NOT NULL AND s.l2_active_at >= NOW() - INTERVAL ? MINUTE) AS recent,
@@ -33,6 +50,7 @@ function current_session(): ?array
                expires_at = IF(remember = 0, GREATEST(expires_at, NOW() + INTERVAL ? HOUR), expires_at) WHERE id = ?',
             [(int)setting('session_idle_hours'), $r['session_id']]);
     }
+    set_who_cookie((int)$r['session_id'], (int)$r['remember'] ? (int)$r['session_expires'] : 0);
     return $s = $r;
 }
 
@@ -50,6 +68,7 @@ function start_session(int $accountId, bool $remember): void
     q('INSERT INTO ' . t('sessions') . " (token_hash, account_id, remember, expires_at, reauth_at, reauth_method, l2_active_at, ip, user_agent)
        VALUES (?, ?, ?, NOW() + INTERVAL $hours HOUR, NOW(), 'password', NOW(), ?, ?)",
         [hash('sha256', $tok), $accountId, $remember ? 1 : 0, client_ip(), user_agent()]);
+    set_who_cookie((int)db()->lastInsertId(), $remember ? time() + $hours * 3600 : 0);
     q('UPDATE ' . t('accounts') . ' SET last_login_at = NOW() WHERE id = ?', [$accountId]);
     setcookie(AU_SESSION_COOKIE, $tok, cookie_opts($remember ? time() + $hours * 3600 : 0));
     // 오래된 세션 정리 (가끔)
@@ -90,6 +109,10 @@ function revoke_sessions(int $accountId, ?int $exceptSessionId = null): int
 
 function clear_session_cookie(): void
 {
+    if (isset($_COOKIE[AU_WHO_COOKIE])) {
+        setcookie(AU_WHO_COOKIE, '', ['path' => '/'] + cookie_opts(time() - 3600));
+        unset($_COOKIE[AU_WHO_COOKIE]);
+    }
     if (isset($_COOKIE[AU_SESSION_COOKIE])) {
         setcookie(AU_SESSION_COOKIE, '', cookie_opts(time() - 3600));
         unset($_COOKIE[AU_SESSION_COOKIE]);
