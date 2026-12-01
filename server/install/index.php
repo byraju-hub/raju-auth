@@ -95,6 +95,9 @@ if (is_post()) {
                     } else {
                         $S['db'] = $d;
                         $S['prefix'] = $prefix;
+                        // 같은 DB 에 교적이 있으면 그 계정으로 시작할 수 있다 (사용 중인 교회의 업그레이드)
+                        $cm = cm_import_preview($pdo, 'cm_');
+                        $S['cm'] = $cm && $cm['users'] > 0 && $cm['supers'] > 0 ? $cm : null;
                         $S['step'] = 3;
                     }
                 } catch (Throwable $e) {
@@ -105,13 +108,15 @@ if (is_post()) {
             $f = ['site' => trim((string)($_POST['site'] ?? '')), 'aname' => trim((string)($_POST['aname'] ?? '')), 'login' => trim((string)($_POST['login'] ?? ''))];
             $pw = (string)($_POST['pw'] ?? '');
             $S['admin_form'] = $f;
+            $import = !empty($S['cm']) && ($_POST['mode'] ?? '') === 'import';
             if ($f['site'] === '' || mb_strlen($f['site']) > 50) $error = '교회 이름을 입력해 주세요. (50자 이하)';
+            elseif ($import) $error = '';
             elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@\-]{2,49}$/', $f['login'])) $error = '아이디는 영문, 숫자, - _ . @ 로 3자 이상 만들어 주세요.';
             elseif ($f['aname'] === '' || mb_strlen($f['aname']) > 50) $error = '이름을 입력해 주세요.';
             elseif (mb_strlen($pw) < 8) $error = '비밀번호는 8자 이상으로 만들어 주세요.';
             elseif ($pw !== (string)($_POST['pw2'] ?? '')) $error = '비밀번호가 서로 일치하지 않습니다.';
-            elseif (empty($S['db']) || empty($S['prefix'])) $error = '앞 단계 입력이 사라졌습니다. 처음부터 다시 진행해 주세요.';
-            else {
+            if ($error === '' && (empty($S['db']) || empty($S['prefix']))) $error = '앞 단계 입력이 사라졌습니다. 처음부터 다시 진행해 주세요.';
+            if ($error === '') {
                 $pdo = null;
                 $created = false;
                 $p = $S['prefix'];
@@ -122,12 +127,19 @@ if (is_post()) {
                     run_migrations($pdo, $p, AU_ROOT . '/migrations');
                     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('installed_at', ?)")->execute([json_encode(date('c'))]);
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_name', ?)")->execute([json_encode($f['site'], JSON_UNESCAPED_UNICODE)]);
-                    // 첫 최고관리자. 교인 확인도 마친 상태로 만든다.
-                    $pdo->prepare("INSERT INTO `{$p}accounts` (login_id, password_hash, name, is_super, member_status, member_verified_at, password_changed_at) VALUES (?, ?, ?, 1, 'verified', NOW(), NOW())")
-                        ->execute([$f['login'], password_hash($pw, PASSWORD_DEFAULT), $f['aname']]);
-                    $aid = (int)$pdo->lastInsertId();
-                    $pdo->prepare("INSERT INTO `{$p}audit_log` (actor_id, actor_name, target_id, action, detail, ip) VALUES (?, ?, ?, 'super_set', '설치', ?)")
-                        ->execute([$aid, $f['aname'], $aid, client_ip()]);
+                    $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('cm_prefix', ?)")->execute([json_encode('cm_')]);
+                    if ($import) {
+                        // 교적 계정을 비밀번호 해시째 가져온다. 교적 최고관리자가 raju-auth 최고관리자가 된다.
+                        $n = cm_import_users($pdo, $p, 'cm_');
+                        $pdo->prepare("INSERT INTO `{$p}audit_log` (actor_name, action, detail, ip) VALUES ('설치', 'account_import', ?, ?)")->execute(["교적 계정 {$n}개", client_ip()]);
+                    } else {
+                        // 첫 최고관리자. 교인 확인도 마친 상태로 만든다.
+                        $pdo->prepare("INSERT INTO `{$p}accounts` (login_id, password_hash, name, is_super, member_status, member_verified_at, password_changed_at) VALUES (?, ?, ?, 1, 'verified', NOW(), NOW())")
+                            ->execute([$f['login'], password_hash($pw, PASSWORD_DEFAULT), $f['aname']]);
+                        $aid = (int)$pdo->lastInsertId();
+                        $pdo->prepare("INSERT INTO `{$p}audit_log` (actor_id, actor_name, target_id, action, detail, ip) VALUES (?, ?, ?, 'super_set', '설치', ?)")
+                            ->execute([$aid, $f['aname'], $aid, client_ip()]);
+                    }
 
                     // 마지막에 설정 파일을 만든다. 이 파일이 있어야 "설치됨"으로 본다.
                     $config = ['db' => $S['db'], 'prefix' => $p, 'secret' => bin2hex(random_bytes(32)), 'installed_at' => date('c')];
@@ -181,9 +193,14 @@ if ($step === 2) {
 }
 
 if ($step === 3) {
-    $a = $S['admin_form'] ?? ['site' => '', 'aname' => '', 'login' => ''];
+    $cm = $S['cm'] ?? null;
+    $a = $S['admin_form'] ?? ['site' => (string)($cm['church'] ?? ''), 'aname' => '', 'login' => ''];
+    $importChoice = $cm ? '<div class="panel"><p><b>이 데이터베이스에서 교적 관리를 찾았습니다.</b> 교적 계정 ' . (int)$cm['users'] . '개(최고관리자 ' . (int)$cm['supers'] . '명)를 그대로 가져오면, 교인들은 지금 아이디와 비밀번호로 로그인하고 교적 최고관리자가 raju-auth 최고관리자가 됩니다.</p>'
+        . '<div class="field check"><label><input type="radio" name="mode" value="import" checked> 교적 계정으로 시작 (권장)</label></div>'
+        . '<div class="field check"><label><input type="radio" name="mode" value="new"> 교적 계정을 가져오지 않고 새 최고관리자 만들기</label></div>'
+        . '<p class="muted small">교적 계정으로 시작하면 아래 최고관리자 칸은 비워 두세요.</p></div>' : '';
     install_page('교회와 최고관리자', $err . '<h1>교회와 최고관리자</h1><p class="sub">최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 나중에 여러 명으로 늘릴 수 있습니다.</p>'
-        . '<form method="post" autocomplete="off">' . $icsrf() . '<input type="hidden" name="act" value="install">'
+        . '<form method="post" autocomplete="off">' . $icsrf() . '<input type="hidden" name="act" value="install">' . $importChoice
         . field('교회 이름', 'site', $a['site'], 'text', ['placeholder' => '예: 은혜교회'])
         . field('이름', 'aname', $a['aname'], 'text', ['placeholder' => '예: 김은혜'])
         . field('아이디', 'login', $a['login'], 'text', ['autocomplete' => 'username'])

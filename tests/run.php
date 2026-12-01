@@ -40,6 +40,24 @@ function rcopy(string $from, string $to): void
         $f->isDir() ? @mkdir($dest, 0777, true) : copy($f->getPathname(), $dest);
     }
 }
+// 가짜 교적(ch-manage) 표: raju-auth 설치 화면의 "교적 계정으로 시작"과 교인 검색을 시험한다.
+$admin->exec("USE `$DBNAME`");
+$admin->exec("CREATE TABLE cm_people (id CHAR(36) PRIMARY KEY, name VARCHAR(50), name_note VARCHAR(10) NULL, birth_date DATE NULL, phone VARCHAR(30) NULL, purged_on DATE NULL) DEFAULT CHARSET=utf8mb4");
+$admin->exec("CREATE TABLE cm_users (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, login_id VARCHAR(50), password_hash VARCHAR(255), name VARCHAR(50), phone VARCHAR(20) NOT NULL DEFAULT '', email VARCHAR(100) NOT NULL DEFAULT '',
+    person_id CHAR(36) NULL, status ENUM('승인 대기','사용','정지') NOT NULL DEFAULT '승인 대기', grade CHAR(1) NULL, is_super TINYINT(1) NOT NULL DEFAULT 0, requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    decided_at DATETIME NULL, must_change_password TINYINT(1) NOT NULL DEFAULT 0, is_demo TINYINT(1) NOT NULL DEFAULT 0, last_login_at DATETIME NULL) DEFAULT CHARSET=utf8mb4");
+$admin->exec("CREATE TABLE cm_site_settings (id INT PRIMARY KEY, church_info TEXT) DEFAULT CHARSET=utf8mb4");
+$admin->exec("INSERT INTO cm_site_settings VALUES (1, '{\"name\":\"시험교회\"}')");
+$P1 = '11111111-1111-1111-1111-111111111111';
+$P2 = '22222222-2222-2222-2222-222222222222';
+$admin->exec("INSERT INTO cm_people (id, name, birth_date, phone) VALUES ('$P1', '김교인', '1980-05-01', '010-1234-5678'), ('$P2', '이집사', '1970-01-02', '010-9999-0000'), ('33333333-3333-3333-3333-333333333333', '김지운', NULL, NULL)");
+$cmIns = $admin->prepare('INSERT INTO cm_users (login_id, password_hash, name, person_id, status, grade, is_super, is_demo, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())');
+$cmIns->execute(['admin', password_hash('admin-pass-1', PASSWORD_DEFAULT), '관리자', null, '사용', 'A', 1, 0]);
+$cmIns->execute(['office', password_hash('office-pass-1', PASSWORD_DEFAULT), '이집사', $P2, '사용', 'B', 0, 0]);
+$cmIns->execute(['newbie', password_hash('newbie-pass-1', PASSWORD_DEFAULT), '새신청', null, '승인 대기', null, 0, 0]);
+$cmIns->execute(['gone', password_hash('gone-pass-1', PASSWORD_DEFAULT), '정지됨', null, '정지', 'C', 0, 0]);
+$cmIns->execute(['demo', password_hash('1234', PASSWORD_DEFAULT), '체험 계정', null, '사용', 'A', 1, 1]);
+
 rrmdir($WWW);
 rcopy($ROOT . '/server', $WWW . '/auth');
 foreach (['app' => ['demo'], 'app2' => ['open1']] as $dir => [$code]) {
@@ -153,18 +171,23 @@ ok($r['status'] === 303 && str_ends_with($r['location'], '/auth/install/'), '설
 $inst->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
 $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => $db['host'] . ':' . $db['port'], 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
 ok(str_contains($inst->get('/auth/install/')['body'], '<h1>교회와 최고관리자'), 'DB 연결 단계 통과', preg_match('/notice err[^>]*>(.*?)<\/div>/s', $r['body'], $mm) ? $mm[1] : $r['body']);
-$r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'site' => '시험교회', 'aname' => '관리자', 'login' => 'admin', 'pw' => 'admin-pass-1', 'pw2' => 'admin-pass-1']);
-ok(str_contains($r['body'], '설치가 끝났습니다'), '설치 완료', $r['body']);
+ok(str_contains($inst->get('/auth/install/')['body'], '교적 계정 4개(최고관리자 1명)'), '설치 화면이 같은 DB 의 교적을 찾음 (체험 계정 빼고 4개)');
+$r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mode' => 'import', 'site' => '시험교회', 'aname' => '', 'login' => '', 'pw' => '', 'pw2' => '']);
+ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
-ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 1, '연결 규칙 버전 1 기록');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 2, '연결 규칙 버전 2 기록');
+$imp = pdo()->query("SELECT login_id, status, member_status, person_id, is_super, imported_from FROM au_accounts ORDER BY login_id")->fetchAll(PDO::FETCH_UNIQUE);
+ok(count($imp) === 4 && !isset($imp['demo']), '교적 계정 4개를 가져오고 체험 계정은 빼놓음', json_encode($imp, JSON_UNESCAPED_UNICODE));
+ok(($imp['admin']['is_super'] ?? 0) == 1 && ($imp['office']['person_id'] ?? '') === $P2 && ($imp['office']['member_status'] ?? '') === 'verified', '최고관리자 그대로, 교인 연결 그대로');
+ok(($imp['newbie']['member_status'] ?? '') === 'requested' && ($imp['gone']['status'] ?? '') === 'suspended', '승인 대기는 교인 확인 요청, 정지는 정지');
 ok(RajuAuthClientDetect(), '연결 파일 detect() 가 설치를 찾음');
 function RajuAuthClientDetect(): bool
 {
     global $ROOT;
     require_once $ROOT . '/server/client/raju-auth-client.php';
     $d = RajuAuthClient::detect(pdo(), 'au_');
-    return $d['installed'] && $d['contract'] === 1;
+    return $d['installed'] && $d['contract'] === 2;
 }
 ok($inst->get('/auth/lib/db.php')['status'] === 403 && $inst->get('/auth/data/config.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
@@ -181,6 +204,9 @@ ok($r['status'] === 200 && str_contains($r['body'], '화면이 오래되었습�
 $r = $A->follow($A->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'admin', 'password' => 'admin-pass-1']));
 ok(str_contains($r['body'], '관리자님') && str_contains($r['body'], '시험 업무'), '관리자 로그인 → 첫 화면에 모든 프로그램', $r['body']);
 
+$O = new Browser('office');
+$r = $O->follow($O->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'office', 'password' => 'office-pass-1']));
+ok(str_contains($r['body'], '이집사님'), '교적에서 가져온 계정은 교적 비밀번호 그대로 로그인', $r['body']);
 $X = new Browser('attacker');
 for ($i = 0; $i < 5; $i++) $X->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'admin', 'password' => 'wrong']);
 $r = $X->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'admin', 'password' => 'admin-pass-1']);
@@ -212,8 +238,13 @@ ok($r2['status'] === 401, '같은 입장권은 두 번 쓸 수 없음');
 section('4. 담당자 허가');
 $r = $U->enter('/app/');
 ok($r['status'] === 200 && str_contains($r['body'], '교인 확인'), '교인 확인 전에는 업무 프로그램이 막히고 안내가 나옴', $r['body']);
-$r = $A->submit("/auth/admin/account?id=$Uid", "/auth/admin/account?id=$Uid", ['act' => 'member_verify', 'person_id' => '123']);
-ok($r['status'] === 303, '관리자가 교인 확인 (교인 번호 123)', $r['body']);
+$r = $A->get("/auth/admin/account?id=$Uid&pq=" . rawurlencode('김'));
+ok(str_contains($r['body'], '김교인 (1980-05-01, …5678)') && str_contains($r['body'], '김지운') && !str_contains($r['body'], '이집사 ('), '교인 확인 화면에서 교적 교인을 이름으로 찾음', $r['body']);
+$r = $A->submit("/auth/admin/account?id=$Uid", "/auth/admin/account?id=$Uid", ['act' => 'member_verify', 'person_id' => $P2]);
+ok(str_contains($r['body'], '이미 다른 계정과 연결'), '다른 계정과 연결된 교인은 고를 수 없음', $r['body']);
+$r = $A->submit("/auth/admin/account?id=$Uid", "/auth/admin/account?id=$Uid", ['act' => 'member_verify', 'person_id' => $P1]);
+ok($r['status'] === 303, '관리자가 교인 확인하고 교적 교인과 연결', $r['body']);
+ok(str_contains($A->get("/auth/admin/account?id=$Uid")['body'], '김교인 (1980-05-01'), '계정 화면에 연결한 교인 이름이 보임');
 $r = $U->enter('/app/');
 ok(str_contains($r['body'], '사용 신청'), '교인 확인 뒤에는 사용 신청 버튼', $r['body']);
 $r = $U->submit('/auth/', '/auth/', ['act' => 'request_grant', 'app' => 'demo']);
@@ -221,7 +252,7 @@ ok(pdo()->query("SELECT status FROM au_grants WHERE account_id = $Uid AND app_co
 $r = $A->submit("/auth/admin/account?id=$Uid", "/auth/admin/account?id=$Uid", ['act' => 'grant_active', 'app' => 'demo']);
 $r = $U->enter('/app/');
 $acc = $U->json($r)['account'] ?? [];
-ok($r['status'] === 200 && ($acc['person_id'] ?? 0) === 123 && $acc['member_verified'] === true && $acc['is_manager'] === false, '허가 뒤 들어감 (교인 번호와 확인 여부 전달)', $r['body']);
+ok($r['status'] === 200 && ($acc['person_id'] ?? '') === $P1 && $acc['member_verified'] === true && $acc['is_manager'] === false, '허가 뒤 들어감 (교적 교인 번호(UUID)와 확인 여부 전달)', $r['body']);
 
 // ---------- 5. 보안 수준 2 ----------
 section('5. 보안 수준 2');
@@ -320,8 +351,49 @@ pdo()->exec("UPDATE au_sessions SET l2_active_at = NOW() - INTERVAL 31 MINUTE WH
 $r = $U->get('/auth/admin');
 ok($r['status'] === 303 && str_contains($r['location'], 'level=2'), '관리 화면도 30분 쓰지 않으면 비밀번호 재확인', $r['location']);
 
-// ---------- 10. 화면이 오류 없이 열리는지 ----------
-section('10. 화면');
+// ---------- 10. 체험 계정과 초대 링크 ----------
+section('10. 체험 계정과 초대');
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_on']);
+ok($r['status'] === 303 && (int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'demo' AND is_demo = 1 AND is_super = 0")->fetchColumn() === 1, '체험 계정 켜기 (최고관리자 아님)', $r['body']);
+$D = new Browser('demo');
+ok(str_contains($D->get('/auth/login?demo=1')['body'], '체험 계정: 아이디'), '로그인 화면의 체험 안내 (?demo=1)');
+$D->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'demo', 'password' => '1234']);
+$r = $D->enter('/app/');
+$da = $D->json($r)['account'] ?? [];
+ok($r['status'] === 200 && $da['is_demo'] === true && $da['is_super'] === false && $da['is_manager'] === false, '체험 계정은 허가 없이 업무 프로그램에 들어가고 is_demo 로 전달', $r['body']);
+ok($D->get('/auth/admin')['status'] === 403, '체험 계정은 관리 화면 불가');
+ok(str_contains($D->submit('/auth/password', '/auth/password', ['current' => '1234', 'password' => 'xxxxxxxx1', 'password2' => 'xxxxxxxx1'])['body'], '바꿀 수 없습니다'), '체험 계정은 비밀번호 변경 불가');
+
+$ra = new RajuAuthClient(pdo(), ['app' => 'demo', 'prefix' => 'au_', 'auth_url' => '/auth']);
+$threw = false;
+try { $ra->createInvite($Uid, ['dept' => 3]); } catch (RuntimeException) { $threw = true; }
+ok($threw, '책임자가 아니면 초대를 만들 수 없음');
+$inv = $ra->createInvite($Aid, ['dept' => 3, 'role' => 'teacher'], 7, 1, '유초등부 교사');
+ok(str_starts_with($inv['url'], '/auth/invite?t='), '책임자(최고관리자)가 초대 링크를 만듦');
+$N = new Browser('invited');
+$r = $N->get($inv['url']);
+ok(str_contains($r['body'], '시험 업무 초대') && str_contains($r['body'], '관리자</b>님이'), '초대 화면에 프로그램과 보낸 사람', $r['body']);
+$r = $N->submit($inv['url'], $inv['url'], ['act' => 'signup', 'login_id' => 'teacher1', 'name' => '박교사', 'password' => 'teach-pass-1', 'password2' => 'teach-pass-1']);
+$r = $N->follow($r);
+$na = $N->json($r)['account'] ?? [];
+ok($r['status'] === 200 && ($na['name'] ?? '') === '박교사' && $na['member_verified'] === true, '초대 링크로 가입하면 교인 확인·사용 허가가 함께 되어 바로 들어감', $r['body']);
+$pend = $ra->pendingInvites((int)$na['id']);
+ok(count($pend) === 1 && $pend[0]['payload'] === ['dept' => 3, 'role' => 'teacher'] && $pend[0]['created_by'] === $Aid, '프로그램이 초대에 담긴 부서·역할을 받음');
+$ra->markInviteApplied($pend[0]['use_id']);
+ok($ra->pendingInvites((int)$na['id']) === [], '적용 표시 뒤에는 다시 나오지 않음');
+ok(str_contains((new Browser('late'))->get($inv['url'])['body'], '쓸 수 없습니다'), '한 번만 쓰는 초대는 두 번째에 막힘');
+$inv2 = $ra->createInvite($Aid, ['dept' => 5], 7, 3);
+$K2 = new Browser('existing');
+$K2->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'newbie', 'password' => 'newbie-pass-1']);
+$r = $K2->follow($K2->submit($inv2['url'], $inv2['url'], ['act' => 'accept']));
+ok($r['status'] === 200 && ($K2->json($r)['account']['login_id'] ?? '') === 'newbie', '이미 있는 계정도 초대를 받아 들어감', $r['body']);
+ok($ra->revokeInvite($inv2['id']) && str_contains((new Browser('x'))->get($inv2['url'])['body'], '쓸 수 없습니다'), '거둔 초대는 쓸 수 없음');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_off']);
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'demo'")->fetchColumn() === 0, '체험 계정 끄기');
+
+// ---------- 11. 화면이 오류 없이 열리는지 ----------
+section('11. 화면');
 pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
 foreach (['/auth/', '/auth/me', '/auth/password', '/auth/admin/accounts', '/auth/admin/accounts?f=member', '/auth/admin/accounts?f=grant&q=' . rawurlencode('김'), '/auth/admin/accounts?f=staff',
     "/auth/admin/account?id=$Uid", '/auth/admin/apps', '/auth/admin/settings', '/auth/admin/log', "/auth/admin/log?id=$Uid&a=login", '/auth/forgot', '/auth/nope'] as $p) {

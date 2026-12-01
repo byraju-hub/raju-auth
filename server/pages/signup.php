@@ -17,25 +17,12 @@ $f = ['login_id' => in_post('login_id', 50), 'name' => in_post('name', 50), 'pho
 if (is_post()) {
     if (!csrf_ok()) $error = CSRF_MESSAGE;
     elseif (throttled('signup')) $error = '짧은 시간에 가입을 너무 많이 시도했습니다. 한 시간 뒤에 다시 시도해 주세요.';
-    elseif ($e = valid_login_id($f['login_id'])) $error = $e;
-    elseif ($e = valid_name($f['name'])) $error = $e;
-    elseif (!valid_email($f['email'])) $error = '이메일 주소를 확인해 주세요.';
-    elseif ($e = valid_password(in_raw('password'), in_raw('password2'), $f['login_id'])) $error = $e;
-    elseif (account_by_login($f['login_id'])) $error = '이미 쓰고 있는 아이디입니다. 다른 아이디를 골라 주세요.';
     else {
-        record_attempt('signup');
-        try {
-            $id = insert_id('INSERT INTO ' . t('accounts') . ' (login_id, password_hash, name, phone, email, member_status, member_requested_at, password_changed_at) VALUES (?,?,?,?,?,?,?,NOW())', [
-                $f['login_id'], password_hash(in_raw('password'), PASSWORD_DEFAULT), $f['name'], $f['phone'], $f['email'],
-                $f['member'] ? 'requested' : 'none', $f['member'] ? date('Y-m-d H:i:s') : null,
-            ]);
-        } catch (PDOException $e) {
-            if ($e->getCode() !== '23000') throw $e;
-            $id = 0; // 같은 아이디가 동시에 만들어진 경우
-        }
-        if ($id === 0) {
-            $error = '이미 쓰고 있는 아이디입니다. 다른 아이디를 골라 주세요.';
+        $id = create_account($f, in_raw('password'), in_raw('password2'));
+        if (is_string($id)) {
+            $error = $id;
         } else {
+            record_attempt('signup');
             $acc = account_by_id($id);
             audit('signup', $id, $f['member'] ? '교인 확인 요청' : '', $keep['app'], $acc);
             if ($f['member']) audit('member_request', $id, '', null, $acc);

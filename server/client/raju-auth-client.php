@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 1)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 2)
 //
 // Copyright (c) 2026 byraju-hub
 //
@@ -33,7 +33,8 @@
 //   if (!$r['ok']) { header('Location: ' . $r['url']); exit; }   // API 라면 401 과 $r['url'] 을 돌려준다
 //   $me = $r['account'];   // id, login_id, name, person_id, is_super, is_manager …
 //
-// 이 파일은 raju-auth 의 표를 읽기만 한다. 예외: 입장권 삭제(한 번만 쓰도록), 세션의 마지막 사용 시각 기록.
+// 이 파일은 raju-auth 의 표를 읽기만 한다. 예외: 입장권 삭제(한 번만 쓰도록), 세션의 마지막 사용 시각 기록,
+// 이 프로그램의 초대 링크 만들기·거두기와 초대 적용 표시.
 // ---------------------------------------------------------------------------------------------------------------
 
 declare(strict_types=1);
@@ -41,7 +42,7 @@ declare(strict_types=1);
 final class RajuAuthClient
 {
     /** 연결 규칙 버전. 표·열·판단 규칙이 바뀌면 올린다. raju-auth 의 meta.contract_version 과 비교한다. */
-    public const CONTRACT = 1;
+    public const CONTRACT = 2;
     /** 입장권 유효 시간(초) */
     public const TICKET_SECONDS = 30;
 
@@ -269,6 +270,60 @@ final class RajuAuthClient
         return ['ok' => false, 'reason' => $reason, 'url' => $url, 'message' => $message];
     }
 
+    // ===== 초대 링크 (이 프로그램의 책임자가 만든다) =====
+
+    /**
+     * 초대 링크를 만든다. 링크로 가입하거나 수락하면 교인 확인과 이 프로그램의 사용 허가가 함께 되고,
+     * $payload(예: ['dept' => 3, 'role' => 'teacher'])는 pendingInvites() 로 이 프로그램에 전달된다.
+     * @return array{id: int, url: string} url 은 사이트 안 경로(/auth/invite?t=…). 원문은 다시 볼 수 없다.
+     */
+    public function createInvite(int $creatorId, array $payload = [], int $days = 7, int $maxUses = 1, string $note = ''): array
+    {
+        $me = $this->account($creatorId);
+        if (!$me || !$me['is_manager'] || $me['is_demo']) throw new RuntimeException('raju-auth: only managers of this app can create invites');
+        $days = max(1, min(90, $days));
+        $maxUses = max(1, min(500, $maxUses));
+        $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $this->pdo->prepare("INSERT INTO `{$this->p}invites` (token_hash, app_code, payload, note, created_by, expires_at, max_uses)
+                VALUES (?, ?, ?, ?, ?, NOW() + INTERVAL $days DAY, ?)")
+            ->execute([hash('sha256', $tok), $this->app, $payload ? json_encode($payload, JSON_UNESCAPED_UNICODE) : null, mb_substr($note, 0, 100), $creatorId, $maxUses]);
+        return ['id' => (int)$this->pdo->lastInsertId(), 'url' => $this->authUrl . '/invite?t=' . $tok];
+    }
+
+    /** 이 프로그램의 쓸 수 있는 초대 목록 (만료·거둔 것 제외) */
+    public function invites(): array
+    {
+        $st = $this->pdo->prepare("SELECT id, payload, note, created_by, created_at, expires_at, max_uses, used_count FROM `{$this->p}invites`
+            WHERE app_code = ? AND revoked_at IS NULL AND expires_at > NOW() AND used_count < max_uses ORDER BY id DESC");
+        $st->execute([$this->app]);
+        return array_map(fn($r) => ['id' => (int)$r['id'], 'payload' => json_decode((string)$r['payload'], true) ?: [], 'note' => $r['note'],
+            'created_by' => $r['created_by'] === null ? null : (int)$r['created_by'], 'created_at' => $r['created_at'], 'expires_at' => $r['expires_at'],
+            'max_uses' => (int)$r['max_uses'], 'used_count' => (int)$r['used_count']], $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /** 초대를 거둔다 (이 프로그램의 것만) */
+    public function revokeInvite(int $id): bool
+    {
+        $st = $this->pdo->prepare("UPDATE `{$this->p}invites` SET revoked_at = NOW() WHERE id = ? AND app_code = ? AND revoked_at IS NULL");
+        $st->execute([$id, $this->app]);
+        return $st->rowCount() > 0;
+    }
+
+    /** 이 계정이 수락했지만 이 프로그램이 아직 적용하지 않은 초대. 적용한 뒤 markInviteApplied() 를 부른다. */
+    public function pendingInvites(int $accountId): array
+    {
+        $st = $this->pdo->prepare("SELECT u.id, u.invite_id, u.payload, u.used_at, i.created_by FROM `{$this->p}invite_uses` u
+            JOIN `{$this->p}invites` i ON i.id = u.invite_id WHERE u.account_id = ? AND u.app_code = ? AND u.applied_at IS NULL ORDER BY u.id");
+        $st->execute([$accountId, $this->app]);
+        return array_map(fn($r) => ['use_id' => (int)$r['id'], 'invite_id' => (int)$r['invite_id'], 'payload' => json_decode((string)$r['payload'], true) ?: [],
+            'used_at' => $r['used_at'], 'created_by' => $r['created_by'] === null ? null : (int)$r['created_by']], $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function markInviteApplied(int $useId): void
+    {
+        $this->pdo->prepare("UPDATE `{$this->p}invite_uses` SET applied_at = NOW() WHERE id = ? AND app_code = ?")->execute([$useId, $this->app]);
+    }
+
     // ===== 판단 규칙 (raju-auth 서버도 이 함수를 쓴다) =====
 
     /**
@@ -282,6 +337,8 @@ final class RajuAuthClient
         $deny = fn(string $why) => ['allowed' => false, 'manager' => false, 'reason' => $why];
         if (($account['status'] ?? '') !== 'active') return $deny('account_inactive');
         if (!(int)$app['enabled']) return $deny('app_disabled');
+        // 체험 계정: 모든 프로그램에 들어가되 책임자는 아니다. 각 프로그램은 is_demo 를 보고 가짜 자료를 보여 준다.
+        if ((int)($account['is_demo'] ?? 0) === 1) return ['allowed' => true, 'manager' => false, 'reason' => ''];
         if ((int)$account['is_super'] === 1) return ['allowed' => true, 'manager' => true, 'reason' => ''];
         $gs = $grant['status'] ?? null;
         $manager = $gs === 'active' && (int)($grant['is_manager'] ?? 0) === 1;
@@ -312,9 +369,9 @@ final class RajuAuthClient
             'name' => (string)$r['name'],
             'phone' => (string)($r['phone'] ?? ''),
             'email' => $r['verified_email'] ?? null, // 확인을 마친 이메일만
-            'person_id' => $r['person_id'] === null ? null : (int)$r['person_id'],
+            'person_id' => $r['person_id'] === null || $r['person_id'] === '' ? null : (string)$r['person_id'], // 교적의 교인 번호(UUID)
             'member_verified' => ($r['member_status'] ?? '') === 'verified',
-            'is_super' => (int)$r['is_super'] === 1,
+            'is_super' => (int)$r['is_super'] === 1 && (int)($r['is_demo'] ?? 0) !== 1,
             'is_account_manager' => (int)($r['is_account_manager'] ?? 0) === 1,
             'is_manager' => $manager,
             'is_demo' => (int)($r['is_demo'] ?? 0) === 1,

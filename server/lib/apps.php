@@ -81,3 +81,43 @@ function send_with_ticket(array $sess, array $app, string $return): never
     $sep = str_contains($app['callback_path'], '?') ? '&' : '?';
     redirect($app['callback_path'] . $sep . http_build_query(['t' => $ticket, 'r' => app_return($app, $return)]));
 }
+
+// ===== 초대 링크 =====
+// 프로그램의 책임자가 만든다(연결 파일 createInvite, 또는 관리 › 프로그램). 링크로 가입하거나 수락하면
+// 만든 사람이 교인 확인과 사용 허가를 해 준 것으로 본다. payload 는 프로그램이 첫 입장 때 적용한다.
+
+/** 쓸 수 있는 초대 (거두지 않았고, 기간 안이고, 횟수가 남은 것). 없으면 null. */
+function find_invite(string $tok, bool $forUpdate = false): ?array
+{
+    if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $tok)) return null;
+    return row('SELECT i.*, a.name AS app_name, a.enabled AS app_enabled, c.name AS creator_name FROM ' . t('invites') . ' i
+        JOIN ' . t('apps') . ' a ON a.code = i.app_code LEFT JOIN ' . t('accounts') . ' c ON c.id = i.created_by
+        WHERE i.token_hash = ? AND i.revoked_at IS NULL AND i.expires_at > NOW() AND i.used_count < i.max_uses' . ($forUpdate ? ' FOR UPDATE' : ''),
+        [hash('sha256', $tok)]);
+}
+
+/**
+ * 초대를 받아들인다: 교인 확인(아직이면), 사용 허가, 프로그램에 넘길 내용 기록. 묶음으로 처리한다.
+ * @return string 안내 글 (빈 글이면 성공)
+ */
+function accept_invite(string $tok, array $acc): string
+{
+    if (is_demo($acc)) return '체험 계정은 초대를 받을 수 없습니다.';
+    return tx(function () use ($tok, $acc): string {
+        $inv = find_invite($tok, true);
+        if (!$inv || !(int)$inv['app_enabled']) return '초대 링크가 만료되었거나 이미 쓰였습니다. 보낸 분에게 새 링크를 요청해 주세요.';
+        $id = (int)$acc['id'];
+        if (val('SELECT 1 FROM ' . t('invite_uses') . ' WHERE invite_id = ? AND account_id = ?', [$inv['id'], $id])) return '';
+        $g = grant_of($id, $inv['app_code']);
+        if (($g['status'] ?? '') === 'suspended') return $inv['app_name'] . ' 사용이 정지된 계정입니다. 담당자에게 문의해 주세요.';
+        if ($acc['member_status'] !== 'verified') {
+            q('UPDATE ' . t('accounts') . " SET member_status = 'verified', member_verified_by = ?, member_verified_at = NOW() WHERE id = ?", [$inv['created_by'], $id]);
+        }
+        q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, decided_by, decided_at) VALUES (?, ?, 'active', ?, NOW())
+           ON DUPLICATE KEY UPDATE status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()", [$id, $inv['app_code'], $inv['created_by']]);
+        q('INSERT INTO ' . t('invite_uses') . ' (invite_id, account_id, app_code, payload) VALUES (?, ?, ?, ?)', [$inv['id'], $id, $inv['app_code'], $inv['payload']]);
+        q('UPDATE ' . t('invites') . ' SET used_count = used_count + 1 WHERE id = ?', [$inv['id']]);
+        audit('invite_accept', $id, $inv['note'], $inv['app_code'], $acc);
+        return '';
+    });
+}

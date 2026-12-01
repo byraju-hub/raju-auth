@@ -96,3 +96,58 @@ function is_super(array $me): bool
 {
     return (int)$me['is_super'] === 1;
 }
+
+/**
+ * 가입 양식으로 계정을 만든다 (가입 화면과 초대 링크에서 함께 쓴다).
+ * @param array{login_id: string, name: string, phone: string, email: string, member: bool} $f
+ * @return int|string 새 계정 번호, 또는 안내 글
+ */
+function create_account(array $f, string $pw, string $pw2): int|string
+{
+    if ($e = valid_login_id($f['login_id'])) return $e;
+    if ($e = valid_name($f['name'])) return $e;
+    if (!valid_email($f['email'])) return '이메일 주소를 확인해 주세요.';
+    if ($e = valid_password($pw, $pw2, $f['login_id'])) return $e;
+    if (account_by_login($f['login_id'])) return '이미 쓰고 있는 아이디입니다. 다른 아이디를 골라 주세요.';
+    try {
+        return insert_id('INSERT INTO ' . t('accounts') . ' (login_id, password_hash, name, phone, email, member_status, member_requested_at, password_changed_at) VALUES (?,?,?,?,?,?,?,NOW())', [
+            $f['login_id'], password_hash($pw, PASSWORD_DEFAULT), $f['name'], $f['phone'], $f['email'],
+            $f['member'] ? 'requested' : 'none', $f['member'] ? date('Y-m-d H:i:s') : null,
+        ]);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '23000') throw $e;
+        return '이미 쓰고 있는 아이디입니다. 다른 아이디를 골라 주세요.'; // 같은 아이디가 동시에 만들어진 경우
+    }
+}
+
+// ===== 체험 계정 =====
+// 데모 사이트용. 아이디·비밀번호가 공개되어 있으므로 모든 프로그램에서 가짜 자료만 보고,
+// raju-auth 의 관리 화면·내 정보 변경·비밀번호 변경·사용 신청은 할 수 없다. 최고관리자가 사이트 설정에서 켜고 끈다.
+const DEMO_LOGIN = 'demo';
+const DEMO_PASSWORD = '1234';
+
+function is_demo(array $acc): bool
+{
+    return (int)($acc['is_demo'] ?? 0) === 1;
+}
+
+function demo_account(): ?array
+{
+    return row('SELECT * FROM ' . t('accounts') . ' WHERE login_id = ? AND is_demo = 1', [DEMO_LOGIN]);
+}
+
+/** @return string 안내 글 (빈 글이면 성공) */
+function set_demo_account(bool $on): string
+{
+    $cur = account_by_login(DEMO_LOGIN);
+    if ($on) {
+        if ($cur && !is_demo($cur)) return "'" . DEMO_LOGIN . "' 아이디를 이미 다른 사람이 쓰고 있습니다.";
+        if (!$cur) {
+            q('INSERT INTO ' . t('accounts') . " (login_id, password_hash, name, is_demo, member_status, member_verified_at) VALUES (?, ?, '체험 계정', 1, 'verified', NOW())",
+                [DEMO_LOGIN, password_hash(DEMO_PASSWORD, PASSWORD_DEFAULT)]);
+        }
+    } elseif ($cur && is_demo($cur)) {
+        q('DELETE FROM ' . t('accounts') . ' WHERE id = ?', [$cur['id']]);
+    }
+    return '';
+}

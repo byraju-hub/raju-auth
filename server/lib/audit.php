@@ -35,6 +35,12 @@ const AU_ACTIONS = [
     'app_update' => '프로그램 설정 변경',
     'settings_update' => '사이트 설정 변경',
     'note_update' => '메모 변경',
+    'invite_create' => '초대 링크 만들기',
+    'invite_revoke' => '초대 거두기',
+    'invite_accept' => '초대 수락',
+    'demo_on' => '체험 계정 켜기',
+    'demo_off' => '체험 계정 끄기',
+    'account_import' => '교적 계정 가져오기',
 ];
 
 function audit(string $action, ?int $targetId = null, string $detail = '', ?string $app = null, ?array $actor = null): void

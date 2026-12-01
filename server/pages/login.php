@@ -111,11 +111,12 @@ $forgot = mail_enabled()
     ? '<a href="' . h(url('/forgot')) . '">비밀번호를 잊었어요</a>'
     : '<span class="muted">비밀번호를 잊었으면 담당자에게 임시 비밀번호를 요청하세요.</span>';
 $signup = setting('signup_enabled') ? '<a href="' . h(url('/signup', $keep)) . '">처음이세요? 가입하기</a>' : '';
+$demoHint = in_get('demo', 1) === '1' && demo_account() ? notice('info', '체험 계정: 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>') : '';
 $intro = $app ? '<p class="sub"><b>' . h($app['name']) . '</b>에 들어가려면 로그인해 주세요.</p>' : '<p class="sub">한 계정으로 교회의 모든 프로그램을 씁니다.</p>';
 
-render('로그인', '<h1>로그인</h1>' . $intro . flash_html() . $err
+render('로그인', '<h1>로그인</h1>' . $intro . flash_html() . $demoHint . $err
     . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="login">'
-    . field('아이디', 'login_id', in_post('login_id', 50), 'text', ['autocomplete' => 'username', 'required' => true, 'autofocus' => true, 'autocapitalize' => 'none', 'spellcheck' => 'false'])
+    . field('아이디', 'login_id', in_post('login_id', 50) ?: ($demoHint !== '' ? DEMO_LOGIN : ''), 'text', ['autocomplete' => 'username', 'required' => true, 'autofocus' => true, 'autocapitalize' => 'none', 'spellcheck' => 'false'])
     . field('비밀번호', 'password', '', 'password', ['autocomplete' => 'current-password', 'required' => true])
     . checkbox('로그인 유지 (' . (int)setting('remember_days') . '일)', 'remember', !empty($_POST['remember']), '공용 컴퓨터에서는 고르지 마세요. 교적·재정 같은 업무 프로그램은 들어갈 때 비밀번호를 다시 묻습니다.')
     . '<div class="actions"><button class="btn primary wide" type="submit">로그인</button></div></form>'

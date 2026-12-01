@@ -26,11 +26,11 @@ if (is_post()) {
             switch ($act) {
                 case 'member_verify':
                     if (!$canAcc) return '권한이 없습니다.';
-                    $pid = in_post('person_id', 10);
-                    if ($pid !== '' && !ctype_digit($pid)) return '교인 번호는 숫자로 적어 주세요.';
+                    $pid = in_post('person_id', 36);
+                    if ($e = person_link_error($pid, $id)) return $e;
                     q('UPDATE ' . t('accounts') . " SET member_status = 'verified', member_verified_by = ?, member_verified_at = NOW(), person_id = ? WHERE id = ?",
-                        [$me['id'], $pid === '' ? null : (int)$pid, $id]);
-                    audit('member_verify', $id, $pid !== '' ? "교인 번호 $pid" : '');
+                        [$me['id'], $pid === '' ? null : $pid, $id]);
+                    audit('member_verify', $id, $pid !== '' ? person_audit_label($pid) : '');
                     return '';
                 case 'member_unverify':
                     if (!$canAcc) return '권한이 없습니다.';
@@ -39,10 +39,10 @@ if (is_post()) {
                     return '';
                 case 'person_link':
                     if (!$canAcc) return '권한이 없습니다.';
-                    $pid = in_post('person_id', 10);
-                    if ($pid !== '' && !ctype_digit($pid)) return '교인 번호는 숫자로 적어 주세요.';
-                    q('UPDATE ' . t('accounts') . ' SET person_id = ? WHERE id = ?', [$pid === '' ? null : (int)$pid, $id]);
-                    audit('person_link', $id, $pid === '' ? '연결 해제' : "교인 번호 $pid");
+                    $pid = in_post('person_id', 36);
+                    if ($e = person_link_error($pid, $id)) return $e;
+                    q('UPDATE ' . t('accounts') . ' SET person_id = ? WHERE id = ?', [$pid === '' ? null : $pid, $id]);
+                    audit('person_link', $id, $pid === '' ? '연결 해제' : person_audit_label($pid));
                     return '';
                 case 'temp_password':
                     if (!$canAcc || $isSelf) return '권한이 없습니다.';
@@ -130,7 +130,7 @@ if ($tempShown !== '') {
 $facts = [
     '상태' => STATUS_LABELS[$acc['status']],
     '교인 확인' => MEMBER_LABELS[$acc['member_status']] . ($acc['member_verified_at'] ? ' (' . substr((string)$acc['member_verified_at'], 0, 10) . ')' : ''),
-    '교적 교인 번호' => $acc['person_id'] === null ? '연결 안 됨' : (string)$acc['person_id'],
+    '교적 교인' => person_text($acc['person_id']),
     '가입' => fmt_dt($acc['created_at']),
     '마지막 로그인' => fmt_dt($acc['last_login_at']) ?: '-',
 ];
@@ -144,19 +144,40 @@ foreach ($facts as $k => $v) $out .= '<dt>' . h($k) . '</dt><dd>' . h($v) . '</d
 $out .= '</dl>';
 if ((int)$acc['must_change_password']) $out .= notice('info', '임시 비밀번호를 받았고 아직 새 비밀번호를 정하지 않았습니다.');
 
-// 교인 확인
+// 교인 확인: 교적이 같은 DB 에 있으면 이름으로 찾아 고르고, 없으면 교인 번호를 직접 적는다.
 if ($canAcc) {
+    $verified = $acc['member_status'] === 'verified';
+    $act = $verified ? 'person_link' : 'member_verify';
     $out .= '<h2>교인 확인</h2>';
-    if ($acc['member_status'] !== 'verified') {
-        $out .= ($acc['member_status'] === 'requested' ? '<p class="sub">' . h(fmt_dt($acc['member_requested_at'])) . '에 확인을 요청했습니다. 본인인지 확인한 뒤 교적의 교인 번호와 연결해 주세요.</p>' : '<p class="sub">본인을 확인했으면 교인으로 표시합니다.</p>')
-            . '<form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="member_verify">'
-            . field('교적 교인 번호 (선택)', 'person_id', '', 'text', ['inputmode' => 'numeric', 'maxlength' => 10])
-            . '<button class="btn primary" type="submit">교인 확인</button></form>';
+    if (!$verified) {
+        $out .= $acc['member_status'] === 'requested'
+            ? '<p class="sub">' . h(fmt_dt($acc['member_requested_at'])) . '에 확인을 요청했습니다. 본인인지 확인한 뒤 교적의 교인과 연결해 주세요.</p>'
+            : '<p class="sub">본인을 확인했으면 교인으로 표시합니다.</p>';
+    }
+    if (cm_people_available()) {
+        $pq = in_get('pq', 30);
+        $out .= '<form method="get" action="' . h(url('/admin/account')) . '" class="search"><input type="hidden" name="id" value="' . $id . '">'
+            . '<label class="sr" for="pq">교인 이름</label><input id="pq" type="search" name="pq" value="' . h($pq !== '' ? $pq : ($verified ? '' : $acc['name'])) . '" placeholder="교인 이름"><button class="btn" type="submit">교적에서 찾기</button></form>';
+        if ($pq !== '') {
+            $list = cm_search_people($pq);
+            $lis = '';
+            foreach ($list as $p) {
+                $taken = $p['linked_account'] !== null && (int)$p['linked_account'] !== $id;
+                $lis .= '<li class="row-between"><span>' . h(cm_person_label($p)) . ($taken ? ' <span class="tag warn">다른 계정과 연결됨</span>' : '') . '</span>'
+                    . ($taken || $p['id'] === $acc['person_id'] ? '' : post_button($self, $verified ? '이 교인으로 연결' : '교인 확인하고 연결', ['act' => $act, 'person_id' => $p['id']], 'btn small primary')) . '</li>';
+            }
+            $out .= $lis !== '' ? '<ul class="list">' . $lis . '</ul>' : '<p class="muted">교적에서 찾지 못했습니다.</p>';
+        }
+        if (!$verified) $out .= '<div class="actions">' . post_button($self, '교적과 연결하지 않고 교인 확인', ['act' => 'member_verify', 'person_id' => ''], 'btn') . '</div>';
     } else {
-        $out .= '<form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="person_link">'
-            . field('교적 교인 번호', 'person_id', $acc['person_id'] === null ? '' : (string)$acc['person_id'], 'text', ['inputmode' => 'numeric', 'maxlength' => 10])
-            . '<button class="btn" type="submit">연결 저장</button></form>'
-            . '<div class="actions">' . post_button($self, '교인 확인 취소', ['act' => 'member_unverify'], 'btn danger', '교인 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?') . '</div>';
+        $out .= '<form method="post" action="' . h($self) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="' . $act . '">'
+            . field($verified ? '교적 교인 번호' : '교적 교인 번호 (선택)', 'person_id', (string)($acc['person_id'] ?? ''), 'text', ['maxlength' => 36])
+            . '<button class="btn' . ($verified ? '' : ' primary') . '" type="submit">' . ($verified ? '연결 저장' : '교인 확인') . '</button></form>';
+    }
+    if ($verified) {
+        $out .= '<div class="actions">'
+            . ($acc['person_id'] !== null && cm_people_available() ? post_button($self, '교적 연결 해제', ['act' => 'person_link', 'person_id' => ''], 'btn') : '')
+            . post_button($self, '교인 확인 취소', ['act' => 'member_unverify'], 'btn danger', '교인 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?') . '</div>';
     }
 }
 
@@ -216,3 +237,26 @@ if ($canAcc) {
 }
 
 render($acc['name'] . ' · 계정', $out, true);
+
+/** 교인 번호가 올바른가, 다른 계정과 이미 연결되지 않았는가. 문제가 없으면 빈 글. */
+function person_link_error(string $pid, int $accountId): string
+{
+    if ($pid === '') return '';
+    if (!preg_match('/^[A-Za-z0-9-]{1,36}$/', $pid)) return '교인 번호가 올바르지 않습니다.';
+    if (cm_people_available() && !cm_person($pid)) return '교적에서 그 교인을 찾지 못했습니다.';
+    if (val('SELECT id FROM ' . t('accounts') . ' WHERE person_id = ? AND id <> ?', [$pid, $accountId])) return '그 교인은 이미 다른 계정과 연결되어 있습니다.';
+    return '';
+}
+
+function person_text(?string $pid): string
+{
+    if ($pid === null || $pid === '') return '연결 안 됨';
+    $p = cm_person($pid);
+    return $p ? cm_person_label($p) : $pid;
+}
+
+function person_audit_label(string $pid): string
+{
+    $p = cm_person($pid);
+    return $p ? '교인 ' . $p['name'] : "교인 번호 $pid";
+}

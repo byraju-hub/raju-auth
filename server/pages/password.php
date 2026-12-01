@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 $me = require_login();
 $forced = (int)$me['must_change_password'] === 1;
+if (is_demo($me)) render('비밀번호 변경', '<h1>비밀번호 변경</h1>' . notice('warn', '체험 계정은 비밀번호를 바꿀 수 없습니다.') . '<p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
 
 $app = app_by_code(in_get('app', 20));
 $nextIn = safe_local_next(in_get('next', 2000));

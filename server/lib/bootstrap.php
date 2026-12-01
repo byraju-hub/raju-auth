@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // raju-auth 공통 시작 파일. 모든 화면 요청이 index.php 를 거쳐 여기로 온다.
 
-const AU_VERSION = '0.1.0';
+const AU_VERSION = '0.2.0';
 define('AU_ROOT', dirname(__DIR__));   // 설치 폴더 (예: 사이트의 /auth)
 define('AU_DATA', AU_ROOT . '/data');  // 설정·로그. 웹에서 직접 열리지 않는다.
 
@@ -22,6 +22,7 @@ require __DIR__ . '/accounts.php';
 require __DIR__ . '/session.php';
 require __DIR__ . '/apps.php';
 require __DIR__ . '/mail.php';
+require __DIR__ . '/cmlink.php';
 require __DIR__ . '/view.php';
 
 /** 설치 때 만들어지는 설정(DB 접속 정보, 표 앞글자, 비밀 키). 설치 전이면 null. */

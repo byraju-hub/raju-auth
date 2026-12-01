@@ -1,4 +1,4 @@
-# 새 프로그램 연결 안내 (연결 규칙 버전 1)
+# 새 프로그램 연결 안내 (연결 규칙 버전 2)
 
 raju 프로그램(교적, 재정, 부서, 주보, 통독, raju-board …)이 raju-auth 로그인을 쓰는 방법입니다. 모든 프로그램이 이 규칙 하나를 따릅니다.
 
@@ -17,7 +17,7 @@ raju 프로그램(교적, 재정, 부서, 주보, 통독, raju-board …)이 raj
 
 raju-auth 저장소의 `server/client/raju-auth-client.php` 한 개를 프로그램 폴더에 복사합니다. (raju-auth 서버도 같은 파일로 판단하므로 둘이 어긋나지 않습니다.) MIT 라이선스라 공개·비공개 프로그램 모두에 넣을 수 있습니다. Composer 나 다른 파일은 필요 없습니다.
 
-raju-auth 와 **같은 데이터베이스**에 설치되어 있어야 합니다. 연결 파일은 raju-auth 의 표(`au_` 앞글자)를 읽기만 하고, 입장권 삭제와 세션의 마지막 사용 시각만 씁니다.
+raju-auth 와 **같은 데이터베이스**에 설치되어 있어야 합니다. 연결 파일은 raju-auth 의 표(`au_` 앞글자)를 읽기만 합니다. 쓰는 것은 입장권 삭제, 세션의 마지막 사용 시각, 이 프로그램의 초대 링크 만들기·거두기, 초대 적용 표시뿐입니다.
 
 ```php
 require __DIR__ . '/lib/raju-auth-client.php';
@@ -35,7 +35,7 @@ $ra = new RajuAuthClient($pdo, [
 ```php
 $found = RajuAuthClient::detect($pdo, $auPrefix);
 if (!$found['installed']) { /* "raju-auth 를 먼저 설치해 주세요" */ }
-if ($found['contract'] < 1) { /* "raju-auth 를 새 버전으로 올려 주세요" */ }
+if ($found['contract'] < 2) { /* "raju-auth 를 새 버전으로 올려 주세요" */ }
 
 RajuAuthClient::register($pdo, $auPrefix, [
     'code' => 'fm',
@@ -105,12 +105,12 @@ $me = $r['account'];
 | `id` | raju-auth 계정 번호. 프로그램의 사용자 표는 이 값으로 연결 |
 | `login_id`, `name`, `phone` | 아이디, 이름, 휴대전화 |
 | `email` | 확인을 마친 이메일만 (없으면 null) |
-| `person_id` | 교적의 교인 번호 (연결하지 않았으면 null) |
+| `person_id` | 교적의 교인 번호(UUID 문자, 연결하지 않았으면 null) |
 | `member_verified` | 교인 확인을 마쳤는가 |
 | `is_super` | 최고관리자. 이 프로그램의 관리 권한을 자동으로 갖는다. **민감한 자료(예: 재정의 개인별 헌금)는 프로그램 역할을 따로 받아야 보이게** 한다 |
 | `is_account_manager` | 계정 담당 |
 | `is_manager` | 이 프로그램의 책임자 (사용 허가·역할을 정할 수 있음). 최고관리자도 true |
-| `is_demo` | 체험 계정. 프로그램은 가짜 자료를 보여 준다 |
+| `is_demo` | 체험 계정(demo / 1234). 사용 허가 없이 모든 프로그램에 들어오고 최고관리자·책임자가 아니다. 프로그램은 **가짜 자료를 보여 주고 쓰기를 막는다** |
 
 ## 5. 보안 수준
 
@@ -137,7 +137,28 @@ $_SESSION = []; session_destroy();
 header('Location: ' . $ra->logoutUrl(), true, 303);
 ```
 
-## 7. 그 밖의 도우미
+## 7. 초대 링크
+
+프로그램의 책임자가 사람을 초대할 때 씁니다(예: 부서 관리에서 "유초등부 교사로 초대"). 링크로 가입하거나 수락하면 **교인 확인과 이 프로그램의 사용 허가가 함께** 되고, 만들 때 담은 내용(`payload`)이 프로그램에 전달됩니다.
+
+```php
+// 만들기 (책임자만. 아니면 예외)
+$inv = $ra->createInvite($me['id'], ['dept' => 3, 'role' => 'teacher'], days: 7, maxUses: 1, note: '유초등부 교사');
+// $inv['url'] = '/auth/invite?t=…' — 지금만 알 수 있으니 화면에 보여 주고 복사하게 한다
+
+// 첫 입장 때 (입장권을 받은 직후나 요청마다 가볍게)
+foreach ($ra->pendingInvites($me['id']) as $p) {
+    // $p['payload'] 를 이 프로그램의 역할로 적용 (예: 부서 3의 교사)
+    $ra->markInviteApplied($p['use_id']);
+}
+
+$ra->invites();          // 쓸 수 있는 초대 목록
+$ra->revokeInvite($id);  // 거두기
+```
+
+raju-auth 관리 › 프로그램에서도 내용 없는 초대 링크를 만들고 거둘 수 있습니다.
+
+## 8. 그 밖의 도우미
 
 | 함수 | 쓰임 |
 |---|---|
@@ -147,7 +168,7 @@ header('Location: ' . $ra->logoutUrl(), true, 303);
 | `$ra->homeUrl()` | raju-auth 첫 화면 (내 프로그램, 내 정보) |
 | `RajuAuthClient::isSafePath($p)` | 같은 사이트 안의 안전한 경로인가 |
 
-## 8. 지켜야 할 것
+## 9. 지켜야 할 것
 
 - 쿠키는 지금처럼 자기 폴더(`/fm`)에만 보냅니다. raju-auth 쿠키(`/auth`)를 읽지 않습니다.
 - CSRF 확인과 Origin 확인은 각 프로그램이 지금처럼 합니다.
@@ -155,10 +176,11 @@ header('Location: ' . $ra->logoutUrl(), true, 303);
 - 돌아갈 주소는 `safeReturn()` 을 거친 값만 씁니다.
 - 연결 파일을 고치지 않습니다. 고칠 일이 생기면 raju-auth 저장소에서 고치고 연결 규칙 버전을 올립니다.
 
-## 9. 연결 규칙 버전
+## 10. 연결 규칙 버전
 
 `RajuAuthClient::CONTRACT` 와 raju-auth 의 `meta.contract_version` 이 같은 번호입니다. 표·열·판단 규칙이 바뀌면 번호를 올리고 이 문서에 바뀐 점을 적습니다. 각 프로그램은 설치 화면에서 `detect()` 로 필요한 최소 번호를 확인합니다.
 
 | 버전 | 바뀐 점 |
 |---|---|
 | 1 | 처음 (raju-auth 0.1.0) |
+| 2 | `person_id` 가 문자(교적 UUID), 체험 계정(`is_demo`)은 모든 프로그램에 들어가고 `is_super` 는 false, 초대 링크 (raju-auth 0.2.0) |

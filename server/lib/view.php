@@ -94,7 +94,7 @@ function render(string $title, string $content, bool $wide = false): never
     }
     $nav = '';
     if ($acc) {
-        $admin = can_manage_accounts($acc) || managed_app_codes($acc);
+        $admin = !is_demo($acc) && (can_manage_accounts($acc) || managed_app_codes($acc));
         $nav = '<nav class="top" aria-label="주 메뉴"><a href="' . h(url('/')) . '">첫 화면</a><a href="' . h(url('/me')) . '">내 정보</a>'
             . ($admin ? '<a href="' . h(url('/admin')) . '">관리</a>' : '')
             . post_button(url('/logout'), '로그아웃', [], 'linkbtn') . '</nav>';

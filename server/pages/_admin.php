@@ -5,6 +5,10 @@ declare(strict_types=1);
 //   최고관리자: 모두 · 계정 담당: 계정(교인 확인, 임시 비밀번호, 정지) · 프로그램 책임자: 자기 프로그램의 사용 허가
 
 $me = require_login(2);
+if (is_demo($me)) {
+    http_response_code(403);
+    render('권한 없음', '<h1>체험 계정은 관리 화면을 열 수 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">첫 화면으로</a></p>');
+}
 $myApps = managed_app_codes($me);
 if (!can_manage_accounts($me) && !$myApps) {
     http_response_code(403);

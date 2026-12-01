@@ -28,6 +28,7 @@ const ROUTES = [
     '/forgot' => 'forgot.php',
     '/reset' => 'reset.php',
     '/verify-email' => 'verify_email.php',
+    '/invite' => 'invite.php',
     '/admin' => 'admin_accounts.php',
     '/admin/accounts' => 'admin_accounts.php',
     '/admin/account' => 'admin_account.php',

@@ -27,8 +27,10 @@ if (is_post()) {
             'signup_enabled' => !empty($_POST['signup_enabled']),
             'mail_driver' => in_post('mail_driver', 10) === 'mail' ? 'mail' : 'off',
             'mail_from' => in_post('mail_from', 190),
+            'cm_prefix' => in_post('cm_prefix', 16) ?: 'cm_',
         ];
-        foreach (NUMBER_SETTINGS as $k => [$label, $min, $max]) {
+        if (!valid_prefix($vals['cm_prefix'])) $error = '교적 표 앞글자는 영문 소문자로 시작하고 밑줄(_)로 끝나게 써 주세요.';
+        foreach ($error === '' ? NUMBER_SETTINGS : [] as $k => [$label, $min, $max]) {
             $v = (int)in_post($k, 6);
             if ($v < $min || $v > $max) {
                 $error = "{$label}: {$min}에서 {$max} 사이로 적어 주세요.";
@@ -40,6 +42,12 @@ if (is_post()) {
         if ($error === '') {
             foreach ($vals as $k => $v) set_setting($k, $v);
             audit('settings_update');
+            redirect(url('/admin/settings', ['m' => 'saved']));
+        }
+    } elseif ($error === '' && ($act === 'demo_on' || $act === 'demo_off')) {
+        $error = set_demo_account($act === 'demo_on');
+        if ($error === '') {
+            audit($act);
             redirect(url('/admin/settings', ['m' => 'saved']));
         }
     } elseif ($error === '' && $act === 'test_mail') {
@@ -63,10 +71,16 @@ render('사이트 설정', admin_tabs($me, 'settings') . '<h1>사이트 설정</
     . field('교회 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50], '로그인 화면 맨 위에 보입니다.')
     . checkbox('본인 가입 받기', 'signup_enabled', (bool)$s['signup_enabled'], '끄면 새 계정은 만들 수 없습니다.')
     . '<h2>로그인과 보안 수준</h2>' . $nums
+    . '<h2>교적 연결</h2>' . field('교적 표 앞글자', 'cm_prefix', (string)($s['cm_prefix'] ?? 'cm_'), 'text', ['maxlength' => 16],
+        cm_people_available(null, (string)($s['cm_prefix'] ?? 'cm_')) ? '같은 데이터베이스에서 교적을 찾았습니다. 교인 확인 때 교인을 이름으로 찾아 연결합니다.' : '이 앞글자로 교적을 찾지 못했습니다. 교적이 없으면 교인 번호를 직접 적습니다.')
     . '<h2>메일</h2>'
     . select_field('메일 보내기', 'mail_driver', ['off' => '보내지 않음 (비밀번호 분실은 담당자 발급)', 'mail' => '이 서버에서 보냄 (PHP mail)'], (string)$s['mail_driver'],
         '교회 도메인과 메일 계정, SPF 설정을 마친 뒤 시험 메일이 받은편지함에 도착할 때 켜 주세요. 켜면 이메일 확인과 재설정 화면이 나타납니다.')
     . field('보내는 주소', 'mail_from', (string)$s['mail_from'], 'email', ['maxlength' => 190], '호스팅에 만든 메일 계정 주소')
     . '<div class="actions"><button class="btn primary" type="submit">저장</button></div></form>'
     . (mail_enabled() ? '<h2>시험 메일</h2><form method="post" action="' . h(url('/admin/settings')) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="test_mail">'
-        . field('받는 주소', 'to', '', 'email', ['required' => true]) . '<button class="btn" type="submit">보내기</button></form>' : ''), true);
+        . field('받는 주소', 'to', '', 'email', ['required' => true]) . '<button class="btn" type="submit">보내기</button></form>' : '')
+    . '<h2>체험 계정</h2><p class="sub">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램의 가짜 자료를 봅니다. 관리 화면은 열 수 없고 바꾼 내용은 저장되지 않습니다. 실제 교회 사이트에서는 켜지 마세요.</p>'
+    . (demo_account()
+        ? '<p>' . notice('warn', '체험 계정이 켜져 있습니다.') . '</p>' . post_button(url('/admin/settings'), '체험 계정 끄기', ['act' => 'demo_off'], 'btn')
+        : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on'], 'btn', '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?')), true);

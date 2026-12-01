@@ -10,6 +10,8 @@ if (is_post()) {
     $act = in_post('act', 20);
     if (!csrf_ok()) {
         $error = CSRF_MESSAGE;
+    } elseif (is_demo($me)) {
+        $error = '체험 계정은 바꿀 수 없습니다.';
     } elseif ($act === 'profile') {
         $name = in_post('name', 50);
         $phone = in_post('phone', 30);
