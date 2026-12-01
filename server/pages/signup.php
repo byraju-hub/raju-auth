@@ -40,7 +40,7 @@ $emailHint = mail_enabled()
     ? '비밀번호를 잊었을 때 재설정 메일을 받는 주소입니다. 가입한 뒤 확인 메일의 링크를 눌러야 쓸 수 있습니다.'
     : '적지 않아도 됩니다. 비밀번호를 잊으면 담당자에게 임시 비밀번호를 받아야 합니다.';
 
-render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있는 프로그램이 열립니다. 교적·재정 같은 업무 프로그램은 교인 확인과 담당자 허가를 받은 뒤 씁니다.</p>' . $err
+render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있는 프로그램이 열립니다. 교적·재정 같은 업무 프로그램은 ' . site_member_word() . ' 확인과 담당자 허가를 받은 뒤 씁니다.</p>' . $err
     . '<form method="post" action="' . h(url('/signup', $keep)) . '" autocomplete="on">' . csrf_field()
     . field('이름', 'name', $f['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
     . field('아이디', 'login_id', $f['login_id'], 'text', ['autocomplete' => 'username', 'required' => true, 'maxlength' => 50, 'autocapitalize' => 'none', 'spellcheck' => 'false'], '로그인할 때 쓰는 이름입니다. 영문, 숫자, - _ . @ 로 3자 이상.')
@@ -48,6 +48,6 @@ render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있�
     . field('비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
     . field('휴대전화 (선택)', 'phone', $f['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
     . field('이메일 (권장)', 'email', $f['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailHint)
-    . checkbox((site_name() !== '' ? site_name() : '이 교회') . ' 교인입니다', 'member', $f['member'], '고르면 담당자가 본인을 확인하고 교적의 교인과 연결합니다. 교회 밖에서 가입하는 분은 고르지 않아도 됩니다.')
+    . checkbox((site_name() !== '' ? site_name() : '이 사이트') . ' ' . site_member_word() . '입니다', 'member', $f['member'], '고르면 담당자가 본인을 확인하고 명단의 ' . site_member_word() . '과 연결합니다. 소속이 아닌 분은 고르지 않아도 됩니다.')
     . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('user-plus') . '가입하기</button></div></form>'
     . '<div class="links"><a href="' . h(url('/login', $keep)) . '">' . icon('log-in') . '이미 계정이 있어요. 로그인</a></div>');

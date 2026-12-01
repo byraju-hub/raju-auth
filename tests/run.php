@@ -446,7 +446,11 @@ ok($threw, '본인 전용은 초대를 만들 수 없음');
 $r = $A->submit('/auth/admin/apps', '/auth/admin/apps', ['app' => 'open1', 'required_level' => '1', 'signup_mode' => 'private', 'sort_order' => '5', 'enabled' => '1']);
 ok($r['status'] === 303 && (int)pdo()->query("SELECT is_manager FROM au_grants WHERE app_code = 'open1' AND account_id = $Aid AND status = 'active'")->fetchColumn() === 1, '본인 전용으로 바꾼 사람이 책임자가 됨', $r['body']);
 $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
-ok(str_contains($r['body'], '교회 사이트로 바꿀 수 없습니다') && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '본인 전용이 있으면 교회로 바꿀 수 없음', $r['body']);
+ok(str_contains($r['body'], '개인이 아닌 사이트로 바꿀 수 없습니다') && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '본인 전용이 있으면 교회로 바꿀 수 없음', $r['body']);
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('company'));
+ok(str_contains($r['body'], '개인이 아닌 사이트로 바꿀 수 없습니다') && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '본인 전용이 있으면 회사로도 바꿀 수 없음');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('nonsense'));
+ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '모르는 종류는 무시됨');
 // 0.5.0 에서 본인 전용을 만든 사이트는 마이그레이션이 개인으로 둔다
 pdo()->exec("DELETE FROM au_settings WHERE k = 'site_kind'");
 foreach (require $ROOT . '/server/migrations/004_site_kind.php' as $sql) pdo()->exec(str_replace('{p}', 'au_', $sql));
@@ -457,6 +461,11 @@ pdo()->exec("UPDATE au_apps SET signup_mode = 'approval' WHERE code = 'open1'");
 foreach (require $ROOT . '/server/migrations/004_site_kind.php' as $sql) pdo()->exec(str_replace('{p}', 'au_', $sql));
 ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === false, '본인 전용이 없으면 교회 그대로');
 pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code = 'open1'");
+foreach (['company' => '회사', 'organization' => '기관', 'other' => '기타', 'church' => '교회'] as $kind => $label) {
+    $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm($kind));
+    $page = $A->get('/auth/admin/settings');
+    ok($r['status'] === 303 && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"' . $kind . '"' && str_contains($page['body'], 'value="시험교회"'), "사이트 종류를 {$label}(으)로, 이름도 저장", $r['body']);
+}
 
 section('10-2. 로그인 표시');
 $W = new Browser('who');

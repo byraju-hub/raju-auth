@@ -5,8 +5,8 @@ declare(strict_types=1);
 // level2_hours, level2_idle_minutes 는 각 프로그램의 연결 파일도 읽는다(같은 이름으로).
 
 const AU_SETTING_DEFAULTS = [
-    'site_name' => '',              // 교회 이름. 로그인 화면 맨 위에 보인다.
-    'site_kind' => 'church',        // church 교회 · personal 개인 ("본인 전용" 프로그램은 개인 사이트에서만)
+    'site_name' => '',              // 사이트 이름(교회·회사·기관 이름 등). 로그인 화면 맨 위에 보인다.
+    'site_kind' => 'church',        // personal 개인 · church 교회 · company 회사 · organization 기관 · other 기타 ("본인 전용" 프로그램은 개인 사이트에서만)
     'signup_enabled' => true,       // 본인 가입을 받는가
     'password_min' => 8,            // 비밀번호 최소 길이
     'remember_days' => 30,          // "로그인 유지"를 고른 경우 (보안 수준 1에만 해당)
@@ -41,7 +41,13 @@ function set_setting(string $k, mixed $v): void
     settings_all(true);
 }
 
-const SITE_KIND_LABELS = ['church' => '교회', 'personal' => '개인'];
+const SITE_KIND_LABELS = ['personal' => '개인', 'church' => '교회', 'company' => '회사', 'organization' => '기관', 'other' => '기타'];
+
+/** 소속 사람을 부르는 말 (가입 화면·첫 화면 문구) */
+function site_member_word(): string
+{
+    return setting('site_kind') === 'church' ? '교인' : '구성원';
+}
 
 function is_personal_site(): bool
 {

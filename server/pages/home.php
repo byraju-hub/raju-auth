@@ -58,8 +58,8 @@ foreach (all_apps() as $app) {
 $member = is_demo($me) ? notice('info', '체험 계정입니다. 모든 프로그램을 구경할 수 있고, 바꾼 내용은 저장되지 않습니다.') : match ($me['member_status']) {
     'verified' => '',
     'requested' => notice('info', '교인 확인을 요청했습니다. 담당자가 확인하면 업무 프로그램 사용을 신청할 수 있습니다.'),
-    default => '<section class="card callout">' . hero_icon('user-check') . '<div><p><b>이 교회 교인이신가요?</b> 교인 확인을 요청하면 담당자가 본인을 확인하고 교적과 연결합니다. 교적·재정 같은 업무 프로그램은 교인 확인을 마친 계정만 신청할 수 있습니다.</p>'
-        . post_button(url('/'), '교인 확인 요청', ['act' => 'request_member'], 'btn primary', '', 'user-check') . '</div></section>',
+    default => '<section class="card callout">' . hero_icon('user-check') . '<div><p><b>이 ' . (setting('site_kind') === 'church' ? '교회 교인' : '사이트 구성원') . '이신가요?</b> ' . site_member_word() . ' 확인을 요청하면 담당자가 본인을 확인하고 명단과 연결합니다. 교적·재정 같은 업무 프로그램은 확인을 마친 계정만 신청할 수 있습니다.</p>'
+        . post_button(url('/'), site_member_word() . ' 확인 요청', ['act' => 'request_member'], 'btn primary', '', 'user-check') . '</div></section>',
 };
 
 $emailNote = '';
