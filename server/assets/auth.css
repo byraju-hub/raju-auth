@@ -11,7 +11,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 15px/1.6 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
@@ -112,7 +112,7 @@ nav.side a[aria-current] { background: var(--card); color: var(--accent); box-sh
 .control > input[type] { padding-left: 42px; }
 input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number], input[type=search], select {
   width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s);
-  font: inherit; color: inherit; background-color: var(--card); caret-color: var(--accent);
+  font: inherit; font-size: 16px; color: inherit; background-color: var(--card); caret-color: var(--accent);
   transition: border-color .15s var(--ease);
 }
 input:hover, select:hover { border-color: #a9b2c4; }

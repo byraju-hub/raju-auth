@@ -175,7 +175,7 @@ function page_shell(string $title, string $body, string $size): never
     }
     $css = au_base() . '/assets/auth.css?v=' . AU_VERSION;
     $js = au_base() . '/assets/auth.js?v=' . AU_VERSION;
-    echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">'
         . '<meta name="robots" content="noindex"><meta name="theme-color" content="#2f4a8a"><title>' . h($title) . ($site !== '' ? ' · ' . h($site) : '') . '</title>'
         . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script></head>'
         . '<body class="' . $size . ($acc ? ' signed' : ' guest') . '"><header class="bar"><div class="bar-in"><a class="home" href="' . h(url('/')) . '"><span class="mark">' . icon('church') . '</span>'

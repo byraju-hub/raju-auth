@@ -28,7 +28,7 @@ function install_page(string $title, string $content, int $step = 0): never
         }
         $nav .= '</ol>';
     }
-    echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
+    echo '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><meta name="robots" content="noindex">'
         . '<title>' . h($title) . ' · raju-auth 설치</title><link rel="stylesheet" href="' . h($base) . '/assets/auth.css?v=' . AU_VERSION . '"></head><body class="narrow guest">'
         . '<header class="bar"><div class="bar-in"><span class="home"><span class="mark">' . icon('church') . '</span><span class="names"><span class="site">raju-auth</span><span class="sub">통합 로그인 설치</span></span></span></div></header>'
         . '<div class="wrap">' . $nav . '<main class="card solo">' . $content . '</main></div></body></html>';
