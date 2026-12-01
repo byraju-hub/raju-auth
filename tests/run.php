@@ -176,7 +176,7 @@ $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mod
 ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
-ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 2, '연결 규칙 버전 2 기록');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 3, '연결 규칙 버전 3 기록');
 $imp = pdo()->query("SELECT login_id, status, member_status, person_id, is_super, imported_from FROM au_accounts ORDER BY login_id")->fetchAll(PDO::FETCH_UNIQUE);
 ok(count($imp) === 4 && !isset($imp['demo']), '교적 계정 4개를 가져오고 체험 계정은 빼놓음', json_encode($imp, JSON_UNESCAPED_UNICODE));
 ok(($imp['admin']['is_super'] ?? 0) == 1 && ($imp['office']['person_id'] ?? '') === $P2 && ($imp['office']['member_status'] ?? '') === 'verified', '최고관리자 그대로, 교인 연결 그대로');
@@ -187,7 +187,7 @@ function RajuAuthClientDetect(): bool
     global $ROOT;
     require_once $ROOT . '/server/client/raju-auth-client.php';
     $d = RajuAuthClient::detect(pdo(), 'au_');
-    return $d['installed'] && $d['contract'] === 2;
+    return $d['installed'] && $d['contract'] === 3;
 }
 ok($inst->get('/auth/lib/db.php')['status'] === 403 && $inst->get('/auth/data/config.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
@@ -350,6 +350,20 @@ ok($r['status'] === 303, '계정 담당은 사이트 설정 불가');
 pdo()->exec("UPDATE au_sessions SET l2_active_at = NOW() - INTERVAL 31 MINUTE WHERE account_id = $Uid");
 $r = $U->get('/auth/admin');
 ok($r['status'] === 303 && str_contains($r['location'], 'level=2'), '관리 화면도 30분 쓰지 않으면 비밀번호 재확인', $r['location']);
+
+// ---------- 비밀번호 확인 (연결 규칙 3) ----------
+section('9-1. 비밀번호 확인');
+$vp = new RajuAuthClient(pdo(), ['app' => 'open1', 'prefix' => 'au_', 'auth_url' => '/auth']);
+$sidRow = pdo()->query("SELECT id, account_id FROM au_sessions WHERE account_id = $Aid AND revoked_at IS NULL ORDER BY id DESC LIMIT 1")->fetch();
+$state = ['sid' => (int)$sidRow['id'], 'aid' => $Aid, 'app' => 'open1'];
+pdo()->exec('DELETE FROM au_attempts');
+ok($vp->verifyPassword($state, 'admin-pass-1') === 'ok', '맞는 비밀번호는 ok');
+ok($vp->verifyPassword($state, 'nope') === 'wrong', '틀리면 wrong');
+ok($vp->verifyPassword(['sid' => 999999, 'aid' => $Aid, 'app' => 'open1'], 'admin-pass-1') === 'login', '없는 세션은 login');
+ok($vp->verifyPassword(['sid' => $state['sid'], 'aid' => $Aid, 'app' => 'demo'], 'admin-pass-1') === 'login', '다른 프로그램의 상태는 받지 않음');
+for ($i = 0; $i < 5; $i++) $vp->verifyPassword($state, 'nope');
+ok($vp->verifyPassword($state, 'admin-pass-1') === 'throttled', '여러 번 틀리면 맞아도 막음');
+pdo()->exec('DELETE FROM au_attempts');
 
 // ---------- 10. 체험 계정과 초대 링크 ----------
 section('10. 체험 계정과 초대');

@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 2)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 3)
 //
 // Copyright (c) 2026 byraju-hub
 //
@@ -34,7 +34,7 @@
 //   $me = $r['account'];   // id, login_id, name, person_id, is_super, is_manager …
 //
 // 이 파일은 raju-auth 의 표를 읽기만 한다. 예외: 입장권 삭제(한 번만 쓰도록), 세션의 마지막 사용 시각 기록,
-// 이 프로그램의 초대 링크 만들기·거두기와 초대 적용 표시.
+// 이 프로그램의 초대 링크 만들기·거두기와 초대 적용 표시, 비밀번호 확인의 틀린 횟수 기록과 확인 시각.
 // ---------------------------------------------------------------------------------------------------------------
 
 declare(strict_types=1);
@@ -42,7 +42,7 @@ declare(strict_types=1);
 final class RajuAuthClient
 {
     /** 연결 규칙 버전. 표·열·판단 규칙이 바뀌면 올린다. raju-auth 의 meta.contract_version 과 비교한다. */
-    public const CONTRACT = 2;
+    public const CONTRACT = 3;
     /** 입장권 유효 시간(초) */
     public const TICKET_SECONDS = 30;
 
@@ -210,6 +210,39 @@ final class RajuAuthClient
         }
 
         return ['ok' => true, 'state' => ['sid' => $sid, 'aid' => $aid, 'app' => $this->app], 'account' => self::summary($r, $access['manager'])];
+    }
+
+    // ===== 비밀번호 확인 (결재 서명처럼, 하려는 일 바로 앞에서 본인인지 다시 확인할 때) =====
+
+    /**
+     * 지금 로그인한 사람의 raju-auth 비밀번호가 맞는지 확인한다. 비밀번호는 저장하거나 기록하지 않는다.
+     * 틀린 횟수는 raju-auth 의 비밀번호 재확인과 함께 센다(같은 아이디 5번, 같은 IP 30번이면 15분 동안 막음).
+     * @return string 'ok' 맞음 · 'wrong' 틀림 · 'throttled' 잠시 막음 · 'login' 로그인이 끝남
+     */
+    public function verifyPassword(?array $state, string $password): string
+    {
+        $sid = (int)($state['sid'] ?? 0);
+        $aid = (int)($state['aid'] ?? 0);
+        if ($sid <= 0 || $aid <= 0 || ($state['app'] ?? '') !== $this->app) return 'login';
+        $st = $this->pdo->prepare("SELECT a.login_id, a.password_hash FROM `{$this->p}sessions` s JOIN `{$this->p}accounts` a ON a.id = s.account_id
+            WHERE s.id = ? AND s.account_id = ? AND s.revoked_at IS NULL AND s.expires_at > NOW() AND a.status = 'active'");
+        $st->execute([$sid, $aid]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$r) return 'login';
+        $login = mb_strtolower((string)$r['login_id']);
+        $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+        foreach ([['login_id', $login, 5], ['ip', $ip, 30]] as [$col, $val, $max]) {
+            $st = $this->pdo->prepare("SELECT COUNT(*) FROM `{$this->p}attempts` WHERE kind = 'reauth' AND $col = ? AND created_at > (NOW() - INTERVAL 15 MINUTE)");
+            $st->execute([$val]);
+            if ((int)$st->fetchColumn() >= $max) return 'throttled';
+        }
+        if ($password === '' || strlen($password) > 200 || !password_verify($password, (string)$r['password_hash'])) {
+            $this->pdo->prepare("INSERT INTO `{$this->p}attempts` (kind, login_id, ip) VALUES ('reauth', ?, ?)")->execute([$login, $ip]);
+            return 'wrong';
+        }
+        $this->pdo->prepare("DELETE FROM `{$this->p}attempts` WHERE kind = 'reauth' AND login_id = ?")->execute([$login]);
+        $this->pdo->prepare("UPDATE `{$this->p}sessions` SET reauth_at = NOW(), reauth_method = 'password', l2_active_at = NOW() WHERE id = ?")->execute([$sid]);
+        return 'ok';
     }
 
     // ===== 조회 =====
