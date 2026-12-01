@@ -80,7 +80,7 @@ render('사이트 설정', admin_tabs($me, 'settings') . '<h1>사이트 설정</
     . '<div class="actions"><button class="btn primary" type="submit">저장</button></div></form>'
     . (mail_enabled() ? '<h2>시험 메일</h2><form method="post" action="' . h(url('/admin/settings')) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="test_mail">'
         . field('받는 주소', 'to', '', 'email', ['required' => true]) . '<button class="btn" type="submit">보내기</button></form>' : '')
-    . '<h2>체험 계정</h2><p class="sub">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램의 가짜 자료를 봅니다. 관리 화면은 열 수 없고 바꾼 내용은 저장되지 않습니다. 실제 교회 사이트에서는 켜지 마세요.</p>'
+    . '<h2>체험 계정</h2><p class="sub">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램을 구경합니다. 바꾼 내용은 저장되지 않고 통합 로그인 관리 화면은 열 수 없습니다. 재정은 가짜 자료를 보여 주지만 <b>교적·부서 관리는 이 사이트에 있는 자료가 그대로 보입니다.</b> 실제 교인 자료가 있는 사이트에서는 절대 켜지 마세요.</p>'
     . (demo_account()
         ? '<p>' . notice('warn', '체험 계정이 켜져 있습니다.') . '</p>' . post_button(url('/admin/settings'), '체험 계정 끄기', ['act' => 'demo_off'], 'btn')
         : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on'], 'btn', '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?')), true);

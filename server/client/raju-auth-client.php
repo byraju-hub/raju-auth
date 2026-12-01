@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 3)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 4)
 //
 // Copyright (c) 2026 byraju-hub
 //
@@ -42,7 +42,7 @@ declare(strict_types=1);
 final class RajuAuthClient
 {
     /** 연결 규칙 버전. 표·열·판단 규칙이 바뀌면 올린다. raju-auth 의 meta.contract_version 과 비교한다. */
-    public const CONTRACT = 3;
+    public const CONTRACT = 4;
     /** 입장권 유효 시간(초) */
     public const TICKET_SECONDS = 30;
 
@@ -303,17 +303,19 @@ final class RajuAuthClient
         return ['ok' => false, 'reason' => $reason, 'url' => $url, 'message' => $message];
     }
 
-    // ===== 초대 링크 (이 프로그램의 책임자가 만든다) =====
+    // ===== 초대 링크 (이 프로그램의 책임자, 또는 프로그램이 권한을 확인한 담당자가 만든다) =====
 
     /**
      * 초대 링크를 만든다. 링크로 가입하거나 수락하면 교인 확인과 이 프로그램의 사용 허가가 함께 되고,
      * $payload(예: ['dept' => 3, 'role' => 'teacher'])는 pendingInvites() 로 이 프로그램에 전달된다.
+     * 기본은 이 프로그램의 책임자만 만든다. 프로그램 안의 담당자(예: 부서 관리자)에게 맡기려면 $delegated 를 true 로 주는데,
+     * **그 사람이 이 초대를 만들 수 있는지는 프로그램이 먼저 확인해야 한다.** (그래도 이 프로그램을 쓸 수 있는 계정이어야 한다)
      * @return array{id: int, url: string} url 은 사이트 안 경로(/auth/invite?t=…). 원문은 다시 볼 수 없다.
      */
-    public function createInvite(int $creatorId, array $payload = [], int $days = 7, int $maxUses = 1, string $note = ''): array
+    public function createInvite(int $creatorId, array $payload = [], int $days = 7, int $maxUses = 1, string $note = '', bool $delegated = false): array
     {
         $me = $this->account($creatorId);
-        if (!$me || !$me['is_manager'] || $me['is_demo']) throw new RuntimeException('raju-auth: only managers of this app can create invites');
+        if (!$me || $me['is_demo'] || !$me['can_use'] || (!$me['is_manager'] && !$delegated)) throw new RuntimeException('raju-auth: this account cannot create invites');
         $days = max(1, min(90, $days));
         $maxUses = max(1, min(500, $maxUses));
         $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');

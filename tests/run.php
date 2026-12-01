@@ -176,7 +176,7 @@ $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mod
 ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
-ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 3, '연결 규칙 버전 3 기록');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 4, '연결 규칙 버전 4 기록');
 $imp = pdo()->query("SELECT login_id, status, member_status, person_id, is_super, imported_from FROM au_accounts ORDER BY login_id")->fetchAll(PDO::FETCH_UNIQUE);
 ok(count($imp) === 4 && !isset($imp['demo']), '교적 계정 4개를 가져오고 체험 계정은 빼놓음', json_encode($imp, JSON_UNESCAPED_UNICODE));
 ok(($imp['admin']['is_super'] ?? 0) == 1 && ($imp['office']['person_id'] ?? '') === $P2 && ($imp['office']['member_status'] ?? '') === 'verified', '최고관리자 그대로, 교인 연결 그대로');
@@ -187,7 +187,7 @@ function RajuAuthClientDetect(): bool
     global $ROOT;
     require_once $ROOT . '/server/client/raju-auth-client.php';
     $d = RajuAuthClient::detect(pdo(), 'au_');
-    return $d['installed'] && $d['contract'] === 3;
+    return $d['installed'] && $d['contract'] === 4;
 }
 ok($inst->get('/auth/lib/db.php')['status'] === 403 && $inst->get('/auth/data/config.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
@@ -383,6 +383,12 @@ $ra = new RajuAuthClient(pdo(), ['app' => 'demo', 'prefix' => 'au_', 'auth_url' 
 $threw = false;
 try { $ra->createInvite($Uid, ['dept' => 3]); } catch (RuntimeException) { $threw = true; }
 ok($threw, '책임자가 아니면 초대를 만들 수 없음');
+$del = $ra->createInvite($Uid, ['dept' => 4], 7, 1, '위임', true);
+ok($del['id'] > 0 && $ra->revokeInvite($del['id']), '프로그램이 맡긴 담당자(delegated)는 만들 수 있음');
+$other = new RajuAuthClient(pdo(), ['app' => 'demo', 'prefix' => 'au_', 'auth_url' => '/auth']);
+$threw = false;
+try { $other->createInvite((int)pdo()->query("SELECT id FROM au_accounts WHERE login_id = 'newbie'")->fetchColumn(), [], 7, 1, '', true); } catch (RuntimeException) { $threw = true; }
+ok($threw, '프로그램을 쓸 수 없는 계정은 delegated 여도 만들 수 없음');
 $inv = $ra->createInvite($Aid, ['dept' => 3, 'role' => 'teacher'], 7, 1, '유초등부 교사');
 ok(str_starts_with($inv['url'], '/auth/invite?t='), '책임자(최고관리자)가 초대 링크를 만듦');
 $N = new Browser('invited');
