@@ -1,0 +1,164 @@
+# 새 프로그램 연결 안내 (연결 규칙 버전 1)
+
+raju 프로그램(교적, 재정, 부서, 주보, 통독, raju-board …)이 raju-auth 로그인을 쓰는 방법입니다. 모든 프로그램이 이 규칙 하나를 따릅니다.
+
+## 1. 나누는 기준
+
+| raju-auth 가 맡는 것 | 각 프로그램이 맡는 것 |
+|---|---|
+| 이 사람이 누구인가 (계정, 비밀번호, 상태) | 이 프로그램에서 무엇을 할 수 있는가 (역할) |
+| 이 프로그램에 들어갈 수 있는가 (사용 허가) | 어디까지 할 수 있는가 (소그룹, 부서, 회계 단위) |
+| 어느 교인인가 (교적의 교인 번호) | 프로그램 안의 기록과 화면 |
+| 얼마나 최근에 비밀번호를 확인했는가 (보안 수준) | 프로그램 안의 세션 |
+
+프로그램은 자체 로그인·가입·비밀번호 화면을 두지 않습니다. 사용자 표는 남겨도 되지만 비밀번호는 두지 않고 **raju-auth 계정 번호**(`account.id`)로 연결합니다.
+
+## 2. 넣을 파일
+
+raju-auth 저장소의 `server/client/raju-auth-client.php` 한 개를 프로그램 폴더에 복사합니다. (raju-auth 서버도 같은 파일로 판단하므로 둘이 어긋나지 않습니다.) MIT 라이선스라 공개·비공개 프로그램 모두에 넣을 수 있습니다. Composer 나 다른 파일은 필요 없습니다.
+
+raju-auth 와 **같은 데이터베이스**에 설치되어 있어야 합니다. 연결 파일은 raju-auth 의 표(`au_` 앞글자)를 읽기만 하고, 입장권 삭제와 세션의 마지막 사용 시각만 씁니다.
+
+```php
+require __DIR__ . '/lib/raju-auth-client.php';
+$ra = new RajuAuthClient($pdo, [
+    'app' => 'fm',          // 프로그램 이름표 (영문 소문자로 시작, 20자 이하)
+    'prefix' => 'au_',      // raju-auth 표 앞글자 (설치 화면에서 입력받아 설정에 저장)
+    'auth_url' => '/auth',  // raju-auth 주소
+]);
+```
+
+`$pdo` 는 프로그램이 이미 쓰는 PDO 를 그대로 넘깁니다. `ERRMODE_EXCEPTION`, 시간대 `+09:00` 이어야 합니다.
+
+## 3. 설치 화면에서 할 일
+
+```php
+$found = RajuAuthClient::detect($pdo, $auPrefix);
+if (!$found['installed']) { /* "raju-auth 를 먼저 설치해 주세요" */ }
+if ($found['contract'] < 1) { /* "raju-auth 를 새 버전으로 올려 주세요" */ }
+
+RajuAuthClient::register($pdo, $auPrefix, [
+    'code' => 'fm',
+    'name' => '재정 관리',
+    'base_path' => '/fm/',                        // 이 주소로 시작하는 곳으로만 돌려보낸다. / 로 끝나야 함
+    'callback_path' => '/fm/api/v1/auth/callback', // 입장권을 받는 주소
+    'required_level' => 2,                         // 처음 등록할 때만 쓰는 기본값 (뒤로는 raju-auth 관리 화면에서 정함)
+    'signup_mode' => 'approval',                   // open 가입 즉시 사용 · approval 담당자 허가 (처음 등록할 때만)
+    'version' => '0.2.0',
+]);
+```
+
+`register()` 는 몇 번 불러도 됩니다. 새 버전을 덮어쓸 때 다시 부르면 이름·주소·버전만 바뀌고, 관리 화면에서 정한 보안 수준·가입 방식·사용 여부는 그대로입니다.
+
+## 4. 로그인 흐름
+
+```
+사용자 → /fm/…  (재정 세션 없음)
+       → /auth/login?app=fm&return=/fm/…           ← $ra->loginUrl()
+       raju-auth: 로그인 · 사용 허가 · 보안 수준 확인 (모자라면 비밀번호 재확인)
+       → /fm/api/v1/auth/callback?t=입장권&r=/fm/…   ← 30초, 한 번만
+재정:   $ra->redeem(t) → 재정 세션에 state 저장 → $ra->safeReturn(r) 로 이동
+그 뒤:  요청마다 $ra->check(state)
+```
+
+### 입장권 받는 주소
+
+```php
+$r = $ra->redeem((string)($_GET['t'] ?? ''));
+if (!$r['ok']) { /* 안내 화면, 또는 $r['url'] 로 다시 보냄 */ }
+session_regenerate_id(true);                 // 세션 고정 공격 방지
+$_SESSION['raju_auth'] = $r['state'];        // ['sid' => …, 'aid' => …, 'app' => 'fm']
+header('Location: ' . $ra->safeReturn((string)($_GET['r'] ?? '')), true, 303);
+```
+
+### 요청마다
+
+```php
+$r = $ra->check($_SESSION['raju_auth'] ?? null);
+if (!$r['ok']) {
+    if (in_array($r['reason'], ['login', 'forbidden'], true)) unset($_SESSION['raju_auth']);
+    // 화면 요청: header('Location: ' . $r['url']);
+    // API 요청: 401 과 함께 {reason, url, message} 를 돌려주고, 화면이 url 로 이동
+}
+$me = $r['account'];
+```
+
+`check()` 는 DB 질의 한 번으로 다음을 모두 확인합니다. 그래서 **raju-auth 에서 로그아웃·정지·비밀번호 변경을 하면 모든 프로그램에서 다음 요청 때 끝납니다.**
+
+- raju-auth 세션이 살아 있는가 (로그아웃·만료·강제 종료 아님)
+- 계정이 사용 중인가
+- 이 프로그램의 사용 허가가 있는가
+- 비밀번호 강제 변경 중이 아닌가
+- 필요한 보안 수준을 만족하는가
+
+| reason | 뜻 | 할 일 |
+|---|---|---|
+| `login` | 로그인이 필요 (로그아웃, 정지, 비밀번호 변경, 만료) | 프로그램 세션을 지우고 `url` 로 |
+| `reauth` | 보안 수준이 모자람 | 세션은 두고 `url` 로 (비밀번호만 다시 물음) |
+| `password` | 임시 비밀번호로 로그인함 | `url` 로 (새 비밀번호를 정하고 돌아옴) |
+| `forbidden` | 사용 허가가 없음 | 프로그램 세션을 지우고 `message` 를 보여 주거나 `url`(raju-auth 첫 화면)로 |
+
+`$r['account']`:
+
+| 이름 | 뜻 |
+|---|---|
+| `id` | raju-auth 계정 번호. 프로그램의 사용자 표는 이 값으로 연결 |
+| `login_id`, `name`, `phone` | 아이디, 이름, 휴대전화 |
+| `email` | 확인을 마친 이메일만 (없으면 null) |
+| `person_id` | 교적의 교인 번호 (연결하지 않았으면 null) |
+| `member_verified` | 교인 확인을 마쳤는가 |
+| `is_super` | 최고관리자. 이 프로그램의 관리 권한을 자동으로 갖는다. **민감한 자료(예: 재정의 개인별 헌금)는 프로그램 역할을 따로 받아야 보이게** 한다 |
+| `is_account_manager` | 계정 담당 |
+| `is_manager` | 이 프로그램의 책임자 (사용 허가·역할을 정할 수 있음). 최고관리자도 true |
+| `is_demo` | 체험 계정. 프로그램은 가짜 자료를 보여 준다 |
+
+## 5. 보안 수준
+
+| 수준 | 조건 |
+|---|---|
+| 1 기본 | 로그인 (30일 로그인 유지 허용) |
+| 2 최근 확인 | 최근 8시간 안에 비밀번호 입력 **그리고** 수준 2 이상 프로그램을 30분 안에 씀 |
+| 3 인증 앱 | 수준 2 + 인증 앱 번호 (7단계 전까지는 수준 2와 같음) |
+
+시간 값은 raju-auth 사이트 설정에서 바꿀 수 있고, 연결 파일이 같은 값을 읽습니다. 수준 2의 "30분"은 교적·재정·부서처럼 수준 2 이상인 모든 프로그램이 함께 셉니다(재정에서 일하는 동안 교적으로 넘어가도 다시 묻지 않음).
+
+프로그램 기본 수준은 raju-auth 관리 화면에서 정합니다. 프로그램 안의 특정 작업만 더 높게 요구하려면:
+
+```php
+$r = $ra->check($_SESSION['raju_auth'] ?? null, 3);   // 예: 재정 결재, 백업 내려받기
+```
+
+## 6. 로그아웃
+
+프로그램의 로그아웃 버튼은 자기 세션을 지운 뒤 raju-auth 로그아웃으로 보냅니다. 모든 프로그램에서 로그아웃됩니다.
+
+```php
+$_SESSION = []; session_destroy();
+header('Location: ' . $ra->logoutUrl(), true, 303);
+```
+
+## 7. 그 밖의 도우미
+
+| 함수 | 쓰임 |
+|---|---|
+| `$ra->names([3, 7])` | 기록 화면의 "누가 했는지" 이름. `[3 => '김교인', 7 => '이집사']` |
+| `$ra->account(3)` | 계정 한 개의 요약과 `can_use` (이 프로그램 사용 가능 여부) |
+| `$ra->passwordUrl()` | 비밀번호 변경 화면 주소 |
+| `$ra->homeUrl()` | raju-auth 첫 화면 (내 프로그램, 내 정보) |
+| `RajuAuthClient::isSafePath($p)` | 같은 사이트 안의 안전한 경로인가 |
+
+## 8. 지켜야 할 것
+
+- 쿠키는 지금처럼 자기 폴더(`/fm`)에만 보냅니다. raju-auth 쿠키(`/auth`)를 읽지 않습니다.
+- CSRF 확인과 Origin 확인은 각 프로그램이 지금처럼 합니다.
+- 입장권을 받으면 반드시 `session_regenerate_id(true)` 를 부릅니다.
+- 돌아갈 주소는 `safeReturn()` 을 거친 값만 씁니다.
+- 연결 파일을 고치지 않습니다. 고칠 일이 생기면 raju-auth 저장소에서 고치고 연결 규칙 버전을 올립니다.
+
+## 9. 연결 규칙 버전
+
+`RajuAuthClient::CONTRACT` 와 raju-auth 의 `meta.contract_version` 이 같은 번호입니다. 표·열·판단 규칙이 바뀌면 번호를 올리고 이 문서에 바뀐 점을 적습니다. 각 프로그램은 설치 화면에서 `detect()` 로 필요한 최소 번호를 확인합니다.
+
+| 버전 | 바뀐 점 |
+|---|---|
+| 1 | 처음 (raju-auth 0.1.0) |

@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+
+// 관리 › 기록 (최고관리자, 계정 담당): 로그인, 실패, 승인, 정지, 권한 변경, 비밀번호 초기화
+
+require __DIR__ . '/_admin.php';
+if (!can_manage_accounts($me)) redirect(url('/admin/accounts'));
+
+$action = in_get('a', 40);
+$target = (int)in_get('id', 10);
+$where = [];
+$params = [];
+if (isset(AU_ACTIONS[$action])) {
+    $where[] = 'l.action = ?';
+    $params[] = $action;
+} else {
+    $action = '';
+}
+if ($target > 0) {
+    $where[] = '(l.target_id = ? OR l.actor_id = ?)';
+    array_push($params, $target, $target);
+}
+$list = rows('SELECT l.*, t.name AS target_name, p.name AS app_name FROM ' . t('audit_log') . ' l
+    LEFT JOIN ' . t('accounts') . ' t ON t.id = l.target_id LEFT JOIN ' . t('apps') . ' p ON p.code = l.app_code'
+    . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY l.id DESC LIMIT 300', $params);
+
+$trs = '';
+foreach ($list as $l) {
+    $tgt = $l['target_id'] ? '<a href="' . h(url('/admin/account', ['id' => $l['target_id']])) . '">' . h($l['target_name'] ?? ('#' . $l['target_id'])) . '</a>' : '';
+    $trs .= '<tr><td class="muted">' . h(fmt_dt($l['created_at'])) . '</td><td>' . h(action_label($l['action'])) . '</td><td>' . $tgt . '</td>'
+        . '<td>' . h($l['actor_name']) . '</td><td>' . h($l['app_name'] ?? ($l['app_code'] ?? '')) . '</td><td>' . h($l['detail']) . '</td><td class="muted">' . h($l['ip']) . '</td></tr>';
+}
+
+$opts = ['' => '모든 기록'] + AU_ACTIONS;
+render('기록', admin_tabs($me, 'log') . '<h1>기록</h1>'
+    . '<form class="search" method="get" action="' . h(url('/admin/log')) . '">' . ($target > 0 ? '<input type="hidden" name="id" value="' . $target . '">' : '')
+    . '<label class="sr" for="f_a">종류</label><select id="f_a" name="a">' . implode('', array_map(fn($k, $v) => '<option value="' . h($k) . '"' . ($k === $action ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($opts), $opts)) . '</select>'
+    . '<button class="btn" type="submit">보기</button>' . ($target > 0 ? ' <a href="' . h(url('/admin/log', ['a' => $action])) . '">모든 계정</a>' : '') . '</form>'
+    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>때</th><th>무엇</th><th>대상</th><th>한 사람</th><th>프로그램</th><th>내용</th><th>IP</th></tr></thead><tbody>' . $trs . '</tbody></table></div><p class="muted small">최근 300건</p>' : '<p class="muted">기록이 없습니다.</p>'), true);

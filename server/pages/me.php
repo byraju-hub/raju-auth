@@ -1,0 +1,88 @@
+<?php
+declare(strict_types=1);
+
+// 내 정보: 이름·연락처·이메일, 비밀번호 변경, 로그인한 기기, 최근 로그인 기록.
+
+$me = require_login();
+$error = '';
+
+if (is_post()) {
+    $act = in_post('act', 20);
+    if (!csrf_ok()) {
+        $error = CSRF_MESSAGE;
+    } elseif ($act === 'profile') {
+        $name = in_post('name', 50);
+        $phone = in_post('phone', 30);
+        $email = in_post('email', 190);
+        if ($e = valid_name($name)) $error = $e;
+        elseif (!valid_email($email)) $error = '이메일 주소를 확인해 주세요.';
+        else {
+            $changedEmail = $email !== $me['email'];
+            // 이메일을 바꾸면 확인을 다시 받는다. (확인 전 이메일로는 재설정 메일을 보내지 않는다)
+            q('UPDATE ' . t('accounts') . ' SET name = ?, phone = ?, email = ?' . ($changedEmail ? ', verified_email = NULL' : '') . ' WHERE id = ?', [$name, $phone, $email, $me['id']]);
+            audit('profile_update', (int)$me['id'], $changedEmail ? '이메일 변경' : '');
+            if ($changedEmail && $email !== '' && send_verify_mail(account_by_id((int)$me['id']))) redirect(url('/me', ['m' => 'email_sent']));
+            redirect(url('/me', ['m' => 'saved']));
+        }
+    } elseif ($act === 'resend' && mail_enabled() && $me['email'] !== '' && $me['verified_email'] !== $me['email']) {
+        if (throttled('reset', 'verify:' . $me['id'])) $error = '확인 메일을 너무 자주 요청했습니다. 한 시간 뒤에 다시 시도해 주세요.';
+        else {
+            record_attempt('reset', 'verify:' . $me['id']);
+            if (send_verify_mail($me)) redirect(url('/me', ['m' => 'email_sent']));
+            $error = '메일을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+        }
+    } elseif ($act === 'others_out') {
+        $n = revoke_sessions((int)$me['id'], (int)$me['session_id']);
+        audit('sessions_revoked', (int)$me['id'], "{$n}개");
+        redirect(url('/me', ['m' => 'others_out']));
+    }
+}
+
+// 이메일 상태
+$emailState = '';
+if ($me['email'] !== '') {
+    if ($me['verified_email'] === $me['email']) $emailState = '<span class="tag ok">확인됨</span>';
+    elseif (mail_enabled()) $emailState = '<span class="tag warn">확인 전</span> ' . post_button(url('/me'), '확인 메일 다시 보내기', ['act' => 'resend'], 'linkbtn');
+}
+
+// 로그인한 기기
+$sessions = rows('SELECT id, created_at, last_seen_at, ip, user_agent, remember FROM ' . t('sessions') . ' WHERE account_id = ? AND revoked_at IS NULL AND expires_at > NOW() ORDER BY last_seen_at DESC LIMIT 20', [$me['id']]);
+$srows = '';
+foreach ($sessions as $s) {
+    $this1 = (int)$s['id'] === (int)$me['session_id'];
+    $srows .= '<tr><td>' . h(device_label((string)$s['user_agent'])) . ($this1 ? ' <span class="tag">이 기기</span>' : '') . ($s['remember'] ? ' <span class="tag">로그인 유지</span>' : '') . '</td>'
+        . '<td>' . h(fmt_dt($s['last_seen_at'])) . '</td><td class="muted">' . h($s['ip']) . '</td></tr>';
+}
+
+// 최근 로그인 기록
+$logs = rows('SELECT action, app_code, ip, created_at FROM ' . t('audit_log') . " WHERE target_id = ? AND action IN ('login','login_fail','password_change','temp_password','password_reset_self') ORDER BY id DESC LIMIT 10", [$me['id']]);
+$lrows = '';
+foreach ($logs as $l) {
+    $lrows .= '<tr><td>' . h(fmt_dt($l['created_at'])) . '</td><td>' . h(action_label($l['action'])) . '</td><td class="muted">' . h($l['ip']) . '</td></tr>';
+}
+
+function device_label(string $ua): string
+{
+    $os = match (true) {
+        str_contains($ua, 'iPhone') => 'iPhone', str_contains($ua, 'iPad') => 'iPad', str_contains($ua, 'Android') => 'Android',
+        str_contains($ua, 'Windows') => 'Windows', str_contains($ua, 'Mac OS') => 'Mac', default => '기타 기기',
+    };
+    $br = match (true) {
+        str_contains($ua, 'KAKAOTALK') => '카카오톡', str_contains($ua, 'NAVER') => '네이버', str_contains($ua, 'SamsungBrowser') => '삼성 인터넷',
+        str_contains($ua, 'Edg/') => 'Edge', str_contains($ua, 'Chrome') => 'Chrome', str_contains($ua, 'Firefox') => 'Firefox', str_contains($ua, 'Safari') => 'Safari', default => '',
+    };
+    return trim($os . ' ' . $br);
+}
+
+$memberText = MEMBER_LABELS[$me['member_status']] ?? '';
+
+render('내 정보', '<h1>내 정보</h1>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '')
+    . '<dl class="facts"><dt>아이디</dt><dd>' . h($me['login_id']) . '</dd><dt>교인 확인</dt><dd>' . h($memberText) . '</dd></dl>'
+    . '<form method="post" action="' . h(url('/me')) . '">' . csrf_field() . '<input type="hidden" name="act" value="profile">'
+    . field('이름', 'name', $me['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
+    . field('휴대전화', 'phone', $me['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
+    . field('이메일', 'email', $me['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailState)
+    . '<div class="actions"><button class="btn primary" type="submit">저장</button><a class="btn" href="' . h(url('/password')) . '">비밀번호 변경</a></div></form>'
+    . '<h2>로그인한 기기</h2><table class="tbl"><thead><tr><th>기기</th><th>마지막 사용</th><th>IP</th></tr></thead><tbody>' . $srows . '</tbody></table>'
+    . (count($sessions) > 1 ? '<div class="actions">' . post_button(url('/me'), '다른 기기 모두 로그아웃', ['act' => 'others_out'], 'btn') . '</div>' : '')
+    . '<h2>최근 기록</h2>' . ($lrows !== '' ? '<table class="tbl"><tbody>' . $lrows . '</tbody></table>' : '<p class="muted">기록이 없습니다.</p>'));

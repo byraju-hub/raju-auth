@@ -1,0 +1,24 @@
+# raju-auth: 화면 주소는 모두 index.php 가 처리한다.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # http 로 들어오면 https 로 (비밀번호가 암호화 없이 오가지 않게). 내 컴퓨터(localhost) 시험은 제외
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # 서버용 폴더(lib, pages, data, migrations, client)는 웹에서 열 수 없다.
+  RewriteRule ^(lib|pages|data|migrations|client)(/|$) - [F,L]
+
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "same-origin"
+</IfModule>

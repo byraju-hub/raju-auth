@@ -1,0 +1,98 @@
+<?php
+declare(strict_types=1);
+
+// 계정: 찾기, 만들기, 비밀번호, 입력 확인.
+
+const STATUS_LABELS = ['active' => '사용', 'suspended' => '정지', 'withdrawn' => '탈퇴'];
+const MEMBER_LABELS = ['none' => '교인 확인 전', 'requested' => '교인 확인 요청', 'verified' => '교인 확인됨'];
+
+function account_by_id(int $id): ?array
+{
+    return row('SELECT * FROM ' . t('accounts') . ' WHERE id = ?', [$id]);
+}
+
+/** 로그인은 아이디로만 한다. (대소문자는 DB 정렬 규칙에 따라 구분하지 않는다.) */
+function account_by_login(string $login): ?array
+{
+    return row('SELECT * FROM ' . t('accounts') . ' WHERE login_id = ?', [$login]);
+}
+
+function valid_login_id(string $s): ?string
+{
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@\-]{2,49}$/', $s)) {
+        return '아이디는 영문, 숫자, - _ . @ 로 3자 이상 50자 이하로 만들어 주세요.';
+    }
+    return null;
+}
+
+function valid_password(string $pw, string $pw2, string $login = ''): ?string
+{
+    $min = (int)setting('password_min');
+    if (mb_strlen($pw) < $min) return "비밀번호는 {$min}자 이상으로 만들어 주세요.";
+    if (strlen($pw) > 200) return '비밀번호가 너무 깁니다.';
+    if ($pw !== $pw2) return '비밀번호가 서로 일치하지 않습니다.';
+    if ($login !== '' && mb_strtolower($pw) === mb_strtolower($login)) return '비밀번호를 아이디와 다르게 만들어 주세요.';
+    return null;
+}
+
+function valid_email(string $e): bool
+{
+    return $e === '' || (strlen($e) <= 190 && filter_var($e, FILTER_VALIDATE_EMAIL) !== false);
+}
+
+function valid_name(string $n): ?string
+{
+    return ($n === '' || mb_strlen($n) > 50) ? '이름을 입력해 주세요. (50자 이하)' : null;
+}
+
+/** 비밀번호가 맞는지 확인하고, 해시 방식이 오래되었으면 새로 만든다. */
+function check_password(array $acc, string $pw): bool
+{
+    if (!password_verify($pw, (string)$acc['password_hash'])) return false;
+    if (password_needs_rehash((string)$acc['password_hash'], PASSWORD_DEFAULT)) {
+        q('UPDATE ' . t('accounts') . ' SET password_hash = ? WHERE id = ?', [password_hash($pw, PASSWORD_DEFAULT), $acc['id']]);
+    }
+    return true;
+}
+
+/** 비밀번호를 바꾸면 그 계정의 모든 로그인을 끝낸다. ($keepSession 은 지금 쓰는 세션을 남길 때) */
+function set_password(int $id, string $pw, bool $mustChange, ?int $keepSession = null): void
+{
+    q('UPDATE ' . t('accounts') . ' SET password_hash = ?, must_change_password = ?, password_changed_at = NOW() WHERE id = ?',
+        [password_hash($pw, PASSWORD_DEFAULT), $mustChange ? 1 : 0, $id]);
+    revoke_sessions($id, $keepSession);
+}
+
+/** 담당자가 알려 주기 쉬운 임시 비밀번호 (헷갈리는 글자 0 O 1 l I 는 뺌) */
+function temp_password(): string
+{
+    $chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $s = '';
+    for ($i = 0; $i < 10; $i++) $s .= $chars[random_int(0, strlen($chars) - 1)];
+    return substr($s, 0, 5) . '-' . substr($s, 5);
+}
+
+/** 사용 중인 최고관리자 수. 마지막 한 명은 해제하거나 정지할 수 없다. */
+function active_super_count(): int
+{
+    return (int)val('SELECT COUNT(*) FROM ' . t('accounts') . " WHERE is_super = 1 AND status = 'active'");
+}
+
+/** 계정을 다룰 수 있는 사람인가 (교인 확인, 임시 비밀번호, 정지) */
+function can_manage_accounts(array $me): bool
+{
+    return (int)$me['is_super'] === 1 || (int)$me['is_account_manager'] === 1;
+}
+
+/** 계정 담당은 일반 계정만 다룬다. 최고관리자와 다른 계정 담당은 최고관리자만 다룬다. */
+function can_manage_account(array $me, array $target): bool
+{
+    if ((int)$me['is_super'] === 1) return true;
+    if ((int)$me['is_account_manager'] !== 1) return false;
+    return (int)$target['is_super'] !== 1 && ((int)$target['is_account_manager'] !== 1 || (int)$target['id'] === (int)$me['id']);
+}
+
+function is_super(array $me): bool
+{
+    return (int)$me['is_super'] === 1;
+}
