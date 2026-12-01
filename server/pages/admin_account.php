@@ -100,7 +100,7 @@ if (is_post()) {
                 case 'app_manager_unset':
                     if (!is_super($me)) return '프로그램 책임자는 최고관리자가 정합니다.';
                     $app = app_by_code($appCode);
-                    if (!$app) return '없는 프로그램입니다.';
+                    if (!$app || ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code']))) return '없는 프로그램입니다.';
                     if ($act === 'app_manager_set') {
                         if ($app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return '교인 확인을 마친 계정만 책임자로 정할 수 있습니다.';
                         q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, is_manager, decided_by, decided_at) VALUES (?, ?, 'active', 1, ?, NOW())
@@ -189,6 +189,7 @@ $apps = all_apps();
 if ($apps) {
     $lis = '';
     foreach ($apps as $app) {
+        if ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code'])) continue; // 남의 본인 전용은 보이지 않음
         $g = $grants[$app['code']] ?? null;
         $a = app_access($acc, $app, $g);
         [$kind, $mark, $text] = $a['allowed'] ? ['ok', 'check', '사용 가능'] : match ($a['reason']) {
@@ -197,6 +198,7 @@ if ($apps) {
             'grant_requested' => ['warn', 'clock', '신청 확인 중'],
             'member_unverified' => ['', 'lock-keyhole', '교인 확인 필요'],
             'account_inactive' => ['bad', 'ban', '계정 사용 불가'],
+            'private_app' => ['', 'lock-keyhole', '허가 없음'],
             default => ['', 'x', '허가 없음'],
         };
         $state = '<span class="tag ' . $kind . '">' . icon($mark) . $text . '</span>';
@@ -205,7 +207,7 @@ if ($apps) {
         if (can_manage_app($me, $app['code']) && !$isSelf) {
             $f = ['app' => $app['code']];
             $gs = $g['status'] ?? null;
-            if ($gs !== 'active' && ($app['signup_mode'] === 'approval' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary', '', 'check');
+            if ($gs !== 'active' && ($app['signup_mode'] !== 'open' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary', '', 'check');
             if ($gs !== 'suspended') $btns .= post_button($self, '사용 정지', $f + ['act' => 'grant_suspend'], 'btn small', '', 'ban');
             if ($g) $btns .= post_button($self, $gs === 'requested' ? '신청 거절' : '기록 삭제', $f + ['act' => 'grant_remove'], 'btn small', '', $gs === 'requested' ? 'x' : 'trash-2');
             if (is_super($me) && !is_super($acc)) {

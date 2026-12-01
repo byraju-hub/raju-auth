@@ -176,7 +176,7 @@ $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mod
 ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
-ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 4, '연결 규칙 버전 4 기록');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 5, '연결 규칙 버전 5 기록');
 $imp = pdo()->query("SELECT login_id, status, member_status, person_id, is_super, imported_from FROM au_accounts ORDER BY login_id")->fetchAll(PDO::FETCH_UNIQUE);
 ok(count($imp) === 4 && !isset($imp['demo']), '교적 계정 4개를 가져오고 체험 계정은 빼놓음', json_encode($imp, JSON_UNESCAPED_UNICODE));
 ok(($imp['admin']['is_super'] ?? 0) == 1 && ($imp['office']['person_id'] ?? '') === $P2 && ($imp['office']['member_status'] ?? '') === 'verified', '최고관리자 그대로, 교인 연결 그대로');
@@ -187,7 +187,7 @@ function RajuAuthClientDetect(): bool
     global $ROOT;
     require_once $ROOT . '/server/client/raju-auth-client.php';
     $d = RajuAuthClient::detect(pdo(), 'au_');
-    return $d['installed'] && $d['contract'] === 4;
+    return $d['installed'] && $d['contract'] === 5;
 }
 ok($inst->get('/auth/lib/db.php')['status'] === 403 && $inst->get('/auth/data/config.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
@@ -413,6 +413,51 @@ $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_
 ok((int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'demo'")->fetchColumn() === 0, '체험 계정 끄기');
 
 // ---------- 11. 화면이 오류 없이 열리는지 ----------
+section('10-1. 본인 전용');
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
+$threw = false;
+try { RajuAuthClient::register(pdo(), 'au_', ['code' => 'mine', 'name' => '비밀 수첩', 'base_path' => '/mine/', 'callback_path' => '/mine/raju.php', 'signup_mode' => 'private']); } catch (InvalidArgumentException) { $threw = true; }
+ok($threw && (int)pdo()->query("SELECT COUNT(*) FROM au_apps WHERE code = 'mine'")->fetchColumn() === 0, '교회 사이트에는 본인 전용을 등록할 수 없음');
+ok(!str_contains($A->get('/auth/admin/apps')['body'], '본인 전용'), '교회 사이트의 프로그램 화면에는 본인 전용 선택지가 없음');
+$r = $A->submit('/auth/admin/apps', '/auth/admin/apps', ['app' => 'open1', 'required_level' => '1', 'signup_mode' => 'private', 'sort_order' => '5', 'enabled' => '1']);
+ok(str_contains($r['body'], '개인 사이트에서만') && pdo()->query("SELECT signup_mode FROM au_apps WHERE code = 'open1'")->fetchColumn() === 'open', '주소로 보내도 거절', $r['body']);
+$siteForm = fn(string $kind) => ['act' => 'save', 'site_kind' => $kind, 'site_name' => '시험교회', 'signup_enabled' => '1', 'password_min' => '8', 'remember_days' => '30', 'session_idle_hours' => '12', 'level2_hours' => '8', 'level2_idle_minutes' => '30', 'mail_driver' => 'off', 'mail_from' => '', 'mail_daily_limit' => '400'];
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('personal'));
+ok($r['status'] === 303 && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '사이트 종류를 개인으로', $r['body']);
+ok(str_contains($A->get('/auth/admin/apps')['body'], '본인 전용'), '개인 사이트에는 본인 전용 선택지가 있음');
+RajuAuthClient::register(pdo(), 'au_', ['code' => 'mine', 'name' => '비밀 수첩', 'base_path' => '/mine/', 'callback_path' => '/mine/raju.php', 'required_level' => 2, 'signup_mode' => 'private']);
+$mine = pdo()->query("SELECT * FROM au_apps WHERE code = 'mine'")->fetch();
+ok($mine['signup_mode'] === 'private', '본인 전용으로 등록');
+$sup = ['status' => 'active', 'is_demo' => 0, 'is_super' => 1, 'member_status' => 'verified'];
+ok(RajuAuthClient::decideAccess($sup, $mine, null)['reason'] === 'private_app', '최고관리자도 허가 없이는 못 들어감');
+ok(RajuAuthClient::decideAccess(['is_demo' => 1] + $sup, $mine, ['status' => 'active', 'is_manager' => 0])['allowed'] === false, '체험 계정은 허가가 있어도 못 들어감');
+ok(RajuAuthClient::decideAccess(['is_super' => 0, 'member_status' => 'none'] + $sup, $mine, ['status' => 'active', 'is_manager' => 0]) === ['allowed' => true, 'manager' => false, 'reason' => ''], '허가가 있으면 교인 확인 없이 들어감');
+ok(!str_contains($A->get('/auth/')['body'], '비밀 수첩') && !str_contains($A->get('/auth/admin/apps')['body'], '비밀 수첩') && !str_contains($A->get("/auth/admin/account?id=$Uid")['body'], '비밀 수첩'), '허가 없는 최고관리자에게는 보이지 않음');
+$r = $A->submit('/auth/admin/apps', '/auth/admin/apps', ['app' => 'mine', 'required_level' => '1', 'signup_mode' => 'open', 'sort_order' => '1', 'enabled' => '1']);
+ok(str_contains($r['body'], '없는 프로그램') && pdo()->query("SELECT signup_mode FROM au_apps WHERE code = 'mine'")->fetchColumn() === 'private', '남의 본인 전용 설정은 바꿀 수 없음');
+$r = $A->submit("/auth/admin/account?id=$Aid", "/auth/admin/account?id=$Uid", ['act' => 'app_manager_set', 'app' => 'mine']);
+$r2 = $A->submit("/auth/admin/account?id=$Aid", "/auth/admin/account?id=$Uid", ['act' => 'grant_active', 'app' => 'mine']);
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_grants WHERE app_code = 'mine'")->fetchColumn() === 0, '허가 없는 최고관리자는 허가·책임자를 만들 수 없음', $r['body']);
+pdo()->exec("INSERT INTO au_grants (account_id, app_code, status, is_manager) VALUES ($Aid, 'mine', 'active', 1)");
+ok(str_contains($A->get('/auth/')['body'], '비밀 수첩') && str_contains($A->get('/auth/admin/apps')['body'], '비밀 수첩'), '책임자에게는 보임');
+$threw = false;
+try { (new RajuAuthClient(pdo(), ['app' => 'mine', 'prefix' => 'au_', 'auth_url' => '/auth']))->createInvite($Aid, [], 7, 1); } catch (RuntimeException) { $threw = true; }
+ok($threw, '본인 전용은 초대를 만들 수 없음');
+$r = $A->submit('/auth/admin/apps', '/auth/admin/apps', ['app' => 'open1', 'required_level' => '1', 'signup_mode' => 'private', 'sort_order' => '5', 'enabled' => '1']);
+ok($r['status'] === 303 && (int)pdo()->query("SELECT is_manager FROM au_grants WHERE app_code = 'open1' AND account_id = $Aid AND status = 'active'")->fetchColumn() === 1, '본인 전용으로 바꾼 사람이 책임자가 됨', $r['body']);
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
+ok(str_contains($r['body'], '교회 사이트로 바꿀 수 없습니다') && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '본인 전용이 있으면 교회로 바꿀 수 없음', $r['body']);
+// 0.5.0 에서 본인 전용을 만든 사이트는 마이그레이션이 개인으로 둔다
+pdo()->exec("DELETE FROM au_settings WHERE k = 'site_kind'");
+foreach (require $ROOT . '/server/migrations/004_site_kind.php' as $sql) pdo()->exec(str_replace('{p}', 'au_', $sql));
+ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"personal"', '본인 전용이 있는 사이트는 개인으로 옮겨짐');
+pdo()->exec("DELETE FROM au_settings WHERE k = 'site_kind'");
+pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code IN ('mine')");
+pdo()->exec("UPDATE au_apps SET signup_mode = 'approval' WHERE code = 'open1'");
+foreach (require $ROOT . '/server/migrations/004_site_kind.php' as $sql) pdo()->exec(str_replace('{p}', 'au_', $sql));
+ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === false, '본인 전용이 없으면 교회 그대로');
+pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code = 'open1'");
+
 section('11. 화면');
 pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
 foreach (['/auth/', '/auth/me', '/auth/password', '/auth/admin/accounts', '/auth/admin/accounts?f=member', '/auth/admin/accounts?f=grant&q=' . rawurlencode('김'), '/auth/admin/accounts?f=staff',

@@ -29,7 +29,13 @@ if (is_post()) {
             'mail_from' => in_post('mail_from', 190),
             'cm_prefix' => in_post('cm_prefix', 16) ?: 'cm_',
         ];
-        if (!valid_prefix($vals['cm_prefix'])) $error = '교적 표 앞글자는 영문 소문자로 시작하고 밑줄(_)로 끝나게 써 주세요.';
+        $kind = in_post('site_kind', 10);
+        if (isset(SITE_KIND_LABELS[$kind])) $vals['site_kind'] = $kind;
+        // 본인 전용 프로그램이 남아 있으면 교회로 바꾸지 않는다 (이름은 책임자가 아니면 알 수 없으므로 적지 않는다)
+        if (($vals['site_kind'] ?? '') === 'church' && is_personal_site() && (int)val('SELECT COUNT(*) FROM ' . t('apps') . " WHERE signup_mode = 'private'") > 0) {
+            $error = '본인 전용 프로그램이 있어 교회 사이트로 바꿀 수 없습니다. 먼저 그 책임자가 프로그램의 가입 방식을 바꿔야 합니다.';
+        }
+        if ($error === '' && !valid_prefix($vals['cm_prefix'])) $error = '교적 표 앞글자는 영문 소문자로 시작하고 밑줄(_)로 끝나게 써 주세요.';
         foreach ($error === '' ? NUMBER_SETTINGS : [] as $k => [$label, $min, $max]) {
             $v = (int)in_post($k, 6);
             if ($v < $min || $v > $max) {
@@ -68,7 +74,8 @@ foreach (NUMBER_SETTINGS as $k => [$label, $min, $max, $unit]) {
 render_app('사이트 설정', '<div class="head"><div class="grow"><h1>사이트 설정</h1></div></div>' . flash_html()
     . ($error !== '' ? notice('err', h($error)) : '') . ($info !== '' ? notice('ok', h($info)) : '')
     . '<form method="post" action="' . h(url('/admin/settings')) . '" class="stack">' . csrf_field() . '<input type="hidden" name="act" value="save">'
-    . section_card('교회와 가입', 'church', '<div class="measure">' . field('교회 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50], '로그인 화면 맨 위에 보입니다.')
+    . section_card('사이트와 가입', 'church', '<div class="measure">' . select_field('사이트 종류', 'site_kind', SITE_KIND_LABELS, (string)$s['site_kind'], '개인 사이트에서만 프로그램을 "본인 전용"으로 정할 수 있습니다.')
+        . field('교회 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50], '로그인 화면 맨 위에 보입니다.')
         . checkbox('본인 가입 받기', 'signup_enabled', (bool)$s['signup_enabled'], '끄면 새 계정은 만들 수 없습니다.') . '</div>')
     . section_card('로그인과 보안 수준', 'lock-keyhole', '<div class="grid2">' . $nums . '</div>')
     . section_card('교적 연결', 'book-user', '<div class="measure">' . field('교적 표 앞글자', 'cm_prefix', (string)($s['cm_prefix'] ?? 'cm_'), 'text', ['maxlength' => 16],

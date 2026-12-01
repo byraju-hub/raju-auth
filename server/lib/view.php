@@ -15,6 +15,10 @@ const APP_ICONS = [
     'dm' => ['users-round', 'c-amber'],
     'sj' => ['newspaper', 'c-plum'],
     'rb' => ['messages-square', 'c-rose'],
+    'ovt' => ['newspaper', 'c-plum'],
+    'web' => ['book-open', 'c-blue'],
+    'health' => ['plus', 'c-rose'],
+    'youth' => ['users-round', 'c-teal'],
 ];
 
 /** 장식용 선 아이콘. 글이 곁에 있으므로 화면 낭독기에는 읽히지 않는다. */

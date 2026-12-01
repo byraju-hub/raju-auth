@@ -22,7 +22,7 @@ if (is_post()) {
             set_password((int)$acc['id'], $pw, false);
         });
         $business = is_super($acc) || (int)$acc['is_account_manager'] === 1
-            || (int)val('SELECT COUNT(*) FROM ' . t('grants') . " g JOIN " . t('apps') . " a ON a.code = g.app_code WHERE g.account_id = ? AND g.status = 'active' AND a.signup_mode = 'approval'", [$acc['id']]) > 0;
+            || (int)val('SELECT COUNT(*) FROM ' . t('grants') . " g JOIN " . t('apps') . " a ON a.code = g.app_code WHERE g.account_id = ? AND g.status = 'active' AND a.signup_mode <> 'open'", [$acc['id']]) > 0;
         audit('password_reset_self', (int)$acc['id'], $business ? '업무 권한 계정' : '', null, $acc);
         clear_session_cookie();
         redirect(url('/login', ['m' => 'reset_done']));

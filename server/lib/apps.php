@@ -5,7 +5,7 @@ declare(strict_types=1);
 // 들어갈 수 있는지의 판단은 연결 파일(RajuAuthClient::decideAccess)을 그대로 쓴다. 각 프로그램과 판단이 어긋나지 않게.
 
 const LEVEL_LABELS = [1 => '1 기본', 2 => '2 최근 확인', 3 => '3 인증 앱'];
-const MODE_LABELS = ['open' => '가입 즉시 사용', 'approval' => '담당자 허가'];
+const MODE_LABELS = ['open' => '가입 즉시 사용', 'approval' => '담당자 허가', 'private' => '본인 전용'];
 const GRANT_LABELS = ['requested' => '신청', 'active' => '사용', 'suspended' => '정지'];
 const TICKETS_PER_MINUTE = 20;
 
@@ -41,12 +41,13 @@ function app_access(array $account, array $app, ?array $grant = null): array
     return RajuAuthClient::decideAccess($account, $app, $grant);
 }
 
-/** 이 프로그램의 사용 허가를 정할 수 있는가 (최고관리자, 그 프로그램의 책임자) */
+/** 이 프로그램의 설정과 사용 허가를 정할 수 있는가 (최고관리자, 그 프로그램의 책임자. 본인 전용은 책임자만) */
 function can_manage_app(array $me, string $code): bool
 {
-    if (is_super($me)) return true;
     $app = app_by_code($code);
-    return $app && app_access($me, $app)['manager'];
+    if (!$app) return false;
+    if ($app['signup_mode'] !== 'private' && is_super($me)) return true;
+    return app_access($me, $app)['manager'];
 }
 
 /** @return string[] 이 사람이 책임자로 있는 프로그램 이름표 */
@@ -54,7 +55,7 @@ function managed_app_codes(array $me): array
 {
     $out = [];
     foreach (all_apps() as $app) {
-        if (is_super($me) || app_access($me, $app)['manager']) $out[] = $app['code'];
+        if (can_manage_app($me, $app['code'])) $out[] = $app['code'];
     }
     return $out;
 }
@@ -108,6 +109,7 @@ function accept_invite(string $tok, array $acc): string
         if (!$inv || !(int)$inv['app_enabled']) return '초대 링크가 만료되었거나 이미 쓰였습니다. 보낸 분에게 새 링크를 요청해 주세요.';
         $id = (int)$acc['id'];
         if (val('SELECT 1 FROM ' . t('invite_uses') . ' WHERE invite_id = ? AND account_id = ?', [$inv['id'], $id])) return '';
+        if ((app_by_code($inv['app_code'])['signup_mode'] ?? '') === 'private') return $inv['app_name'] . '은(는) 본인 전용이라 초대를 받을 수 없습니다.';
         $g = grant_of($id, $inv['app_code']);
         if (($g['status'] ?? '') === 'suspended') return $inv['app_name'] . ' 사용이 정지된 계정입니다. 담당자에게 문의해 주세요.';
         if ($acc['member_status'] !== 'verified') {

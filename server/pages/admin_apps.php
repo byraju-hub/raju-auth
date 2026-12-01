@@ -12,7 +12,8 @@ if (is_post()) {
     $error = admin_post_error();
     $app = app_by_code(in_post('app', 20));
     $act = in_post('act', 20);
-    if ($error === '' && !$app) $error = '없는 프로그램입니다.';
+    if ($error === '' && (!$app || ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code'])))) $error = '없는 프로그램입니다.';
+    if ($error === '' && $act === 'invite_create' && $app['signup_mode'] === 'private') $error = '본인 전용 프로그램은 초대 링크를 만들 수 없습니다.';
     if ($error === '' && $act === 'invite_create') {
         $ra = new RajuAuthClient(db(), ['app' => $app['code'], 'prefix' => au_prefix(), 'auth_url' => au_base()]);
         $inv = $ra->createInvite((int)$me['id'], [], (int)in_post('days', 3) ?: 7, (int)in_post('max_uses', 4) ?: 1, in_post('note', 100));
@@ -27,9 +28,15 @@ if (is_post()) {
         $mode = in_post('signup_mode', 10);
         $sort = (int)in_post('sort_order', 6);
         if (!isset(LEVEL_LABELS[$level]) || !isset(MODE_LABELS[$mode])) $error = '값을 목록에서 골라 주세요.';
+        elseif ($mode === 'private' && !is_personal_site()) $error = '본인 전용은 개인 사이트에서만 정할 수 있습니다. 사이트 설정의 사이트 종류를 확인해 주세요.';
         else {
             q('UPDATE ' . t('apps') . ' SET required_level = ?, signup_mode = ?, enabled = ?, sort_order = ? WHERE code = ?',
                 [$level, $mode, empty($_POST['enabled']) ? 0 : 1, $sort, $app['code']]);
+            // 본인 전용으로 바꾸면 바꾼 사람이 책임자가 된다. (아무도 못 들어가는 일이 없게)
+            if ($mode === 'private' && $app['signup_mode'] !== 'private') {
+                q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, is_manager, decided_by, decided_at) VALUES (?, ?, 'active', 1, ?, NOW())
+                   ON DUPLICATE KEY UPDATE status = 'active', is_manager = 1, decided_by = VALUES(decided_by), decided_at = NOW()", [$me['id'], $app['code'], $me['id']]);
+            }
             audit('app_update', null, "수준 $level · " . MODE_LABELS[$mode] . (empty($_POST['enabled']) ? ' · 사용 안 함' : ''), $app['code']);
             redirect(url('/admin/apps', ['m' => 'saved']));
         }
@@ -38,6 +45,7 @@ if (is_post()) {
 
 $cards = '';
 foreach (all_apps() as $app) {
+    if ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code'])) continue;
     $managers = rows('SELECT a.id, a.name FROM ' . t('grants') . ' g JOIN ' . t('accounts') . " a ON a.id = g.account_id WHERE g.app_code = ? AND g.is_manager = 1 AND g.status = 'active' ORDER BY a.name", [$app['code']]);
     $mlist = $managers ? implode(', ', array_map(fn($m) => '<a href="' . h(url('/admin/account', ['id' => $m['id']])) . '">' . h($m['name']) . '</a>', $managers)) : '<span class="muted">없음 (최고관리자가 관리)</span>';
     $counts = row('SELECT SUM(status = \'active\') AS active, SUM(status = \'requested\') AS requested FROM ' . t('grants') . ' WHERE app_code = ?', [$app['code']]);
@@ -47,14 +55,14 @@ foreach (all_apps() as $app) {
         . '<p class="small">책임자: ' . $mlist . '</p></div></div>'
         . '<form method="post" action="' . h(url('/admin/apps')) . '" class="grid3">' . csrf_field() . '<input type="hidden" name="app" value="' . h($app['code']) . '">'
         . select_field('들어갈 때 보안 수준', 'required_level', array_map('strval', $levelOpts), (string)$app['required_level'])
-        . select_field('가입한 사람', 'signup_mode', MODE_LABELS, $app['signup_mode'])
+        . select_field('가입한 사람', 'signup_mode', is_personal_site() ? MODE_LABELS : array_diff_key(MODE_LABELS, ['private' => 1]), $app['signup_mode'])
         . field('순서', 'sort_order', (string)$app['sort_order'], 'number', ['min' => 0, 'max' => 9999])
         . '<div class="foot">' . checkbox('사용', 'enabled', (bool)$app['enabled']) . '<button class="btn primary" type="submit">' . icon('save') . '저장</button></div></form>'
-        . invites_html($app) . '</section>';
+        . ($app['signup_mode'] === 'private' ? '' : invites_html($app)) . '</section>';
 }
 
 render_app('프로그램', '<div class="head"><div class="grow"><h1>프로그램</h1></div></div>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '') . ($newInvite !== '' ? notice('ok', $newInvite) : '')
-    . notice('info', '각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.')
+    . notice('info', '각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.' . (is_personal_site() ? ' 본인 전용은 사용 허가를 받은 계정만 들어가고 다른 최고관리자에게도 보이지 않습니다. 본인 전용으로 바꾸면 바꾼 사람이 책임자가 됩니다.' : ''))
     . ($cards !== '' ? $cards : section_card('', '', empty_state('아직 등록된 프로그램이 없습니다.', 'layout-grid'))), admin_tabs($me, 'apps'));
 
 /** 이 프로그램의 쓸 수 있는 초대와 새 초대 만들기 */

@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 4)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 5)
 //
 // Copyright (c) 2026 byraju-hub
 //
@@ -42,7 +42,7 @@ declare(strict_types=1);
 final class RajuAuthClient
 {
     /** 연결 규칙 버전. 표·열·판단 규칙이 바뀌면 올린다. raju-auth 의 meta.contract_version 과 비교한다. */
-    public const CONTRACT = 4;
+    public const CONTRACT = 5;
     /** 입장권 유효 시간(초) */
     public const TICKET_SECONDS = 30;
 
@@ -316,6 +316,7 @@ final class RajuAuthClient
     {
         $me = $this->account($creatorId);
         if (!$me || $me['is_demo'] || !$me['can_use'] || (!$me['is_manager'] && !$delegated)) throw new RuntimeException('raju-auth: this account cannot create invites');
+        if (($this->app()['signup_mode'] ?? '') === 'private') throw new RuntimeException('raju-auth: private apps have no invites');
         $days = max(1, min(90, $days));
         $maxUses = max(1, min(500, $maxUses));
         $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -363,7 +364,8 @@ final class RajuAuthClient
 
     /**
      * 이 계정이 이 프로그램에 들어갈 수 있는가.
-     * 최고관리자는 모든 프로그램에 책임자로 들어간다. "가입 즉시 사용" 프로그램은 정지된 경우만 막는다.
+     * "본인 전용" 프로그램은 사용 허가가 있는 계정만 들어간다(최고관리자·체험 계정 예외 없음).
+     * 그 밖의 프로그램에는 최고관리자가 책임자로 들어간다. "가입 즉시 사용" 프로그램은 정지된 경우만 막는다.
      * "담당자 허가" 프로그램은 사용 허가와 교인 확인이 모두 있어야 한다.
      * @return array{allowed: bool, manager: bool, reason: string}
      */
@@ -372,6 +374,10 @@ final class RajuAuthClient
         $deny = fn(string $why) => ['allowed' => false, 'manager' => false, 'reason' => $why];
         if (($account['status'] ?? '') !== 'active') return $deny('account_inactive');
         if (!(int)$app['enabled']) return $deny('app_disabled');
+        if ($app['signup_mode'] === 'private') {
+            if ((int)($account['is_demo'] ?? 0) === 1 || ($grant['status'] ?? null) !== 'active') return $deny('private_app');
+            return ['allowed' => true, 'manager' => (int)($grant['is_manager'] ?? 0) === 1, 'reason' => ''];
+        }
         // 체험 계정: 모든 프로그램에 들어가되 책임자는 아니다. 각 프로그램은 is_demo 를 보고 가짜 자료를 보여 준다.
         if ((int)($account['is_demo'] ?? 0) === 1) return ['allowed' => true, 'manager' => false, 'reason' => ''];
         if ((int)$account['is_super'] === 1) return ['allowed' => true, 'manager' => true, 'reason' => ''];
@@ -392,6 +398,7 @@ final class RajuAuthClient
             'grant_requested' => "{$appName} 사용 신청을 담당자가 확인하고 있습니다.",
             'member_unverified' => "{$appName}은(는) 교인 확인을 마친 계정만 쓸 수 있습니다.",
             'account_inactive' => '사용할 수 없는 계정입니다.',
+            'private_app' => "{$appName}은(는) 본인 전용입니다.",
             default => "{$appName}을(를) 쓸 수 있는 허가가 없습니다. 담당자에게 사용을 신청해 주세요.",
         };
     }
@@ -447,7 +454,12 @@ final class RajuAuthClient
         if (!self::isSafePath($a['base_path']) || !str_ends_with($a['base_path'], '/')) throw new InvalidArgumentException('raju-auth: base_path must be a path ending with /');
         if (!self::isSafePath($a['callback_path'])) throw new InvalidArgumentException('raju-auth: bad callback_path');
         $level = max(1, min(3, (int)($a['required_level'] ?? 2)));
-        $mode = ($a['signup_mode'] ?? 'approval') === 'open' ? 'open' : 'approval';
+        $mode = in_array($a['signup_mode'] ?? '', ['open', 'private'], true) ? $a['signup_mode'] : 'approval';
+        // 본인 전용은 개인 사이트에서만 새로 등록한다
+        if ($mode === 'private') {
+            $kind = $pdo->query("SELECT v FROM `{$prefix}settings` WHERE k = 'site_kind'")->fetchColumn();
+            if (json_decode((string)$kind) !== 'personal') throw new InvalidArgumentException('raju-auth: private apps need a personal site');
+        }
         $pdo->prepare("INSERT INTO `{$prefix}apps` (code, name, base_path, callback_path, required_level, signup_mode, sort_order, app_version)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE name = VALUES(name), base_path = VALUES(base_path), callback_path = VALUES(callback_path), app_version = VALUES(app_version)")

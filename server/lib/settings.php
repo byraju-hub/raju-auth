@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 const AU_SETTING_DEFAULTS = [
     'site_name' => '',              // 교회 이름. 로그인 화면 맨 위에 보인다.
+    'site_kind' => 'church',        // church 교회 · personal 개인 ("본인 전용" 프로그램은 개인 사이트에서만)
     'signup_enabled' => true,       // 본인 가입을 받는가
     'password_min' => 8,            // 비밀번호 최소 길이
     'remember_days' => 30,          // "로그인 유지"를 고른 경우 (보안 수준 1에만 해당)
@@ -38,6 +39,13 @@ function set_setting(string $k, mixed $v): void
 {
     q('INSERT INTO ' . t('settings') . ' (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
     settings_all(true);
+}
+
+const SITE_KIND_LABELS = ['church' => '교회', 'personal' => '개인'];
+
+function is_personal_site(): bool
+{
+    return setting('site_kind') === 'personal';
 }
 
 function site_name(): string

@@ -1,4 +1,4 @@
-# 새 프로그램 연결 안내 (연결 규칙 버전 4)
+# 새 프로그램 연결 안내 (연결 규칙 버전 5)
 
 raju 프로그램(교적, 재정, 부서, 주보, 통독, raju-board …)이 raju-auth 로그인을 쓰는 방법입니다. 모든 프로그램이 이 규칙 하나를 따릅니다.
 
@@ -43,7 +43,7 @@ RajuAuthClient::register($pdo, $auPrefix, [
     'base_path' => '/fm/',                        // 이 주소로 시작하는 곳으로만 돌려보낸다. / 로 끝나야 함
     'callback_path' => '/fm/api/v1/auth/callback', // 입장권을 받는 주소
     'required_level' => 2,                         // 처음 등록할 때만 쓰는 기본값 (뒤로는 raju-auth 관리 화면에서 정함)
-    'signup_mode' => 'approval',                   // open 가입 즉시 사용 · approval 담당자 허가 (처음 등록할 때만)
+    'signup_mode' => 'approval',                   // open 가입 즉시 사용 · approval 담당자 허가 · private 본인 전용(개인 사이트만) (처음 등록할 때만)
     'version' => '0.2.0',
 ]);
 ```
@@ -195,3 +195,4 @@ raju-auth 관리 › 프로그램에서도 내용 없는 초대 링크를 만들
 | 2 | `person_id` 가 문자(교적 UUID), 체험 계정(`is_demo`)은 모든 프로그램에 들어가고 `is_super` 는 false, 초대 링크 (raju-auth 0.2.0) |
 | 3 | `verifyPassword()` (raju-auth 0.3.0) |
 | 4 | `createInvite(..., delegated: true)`: 프로그램이 권한을 확인한 담당자가 초대 (raju-auth 0.4.0) |
+| 5 | 가입 방식 `private`(본인 전용): 사용 허가가 있는 계정만 들어가며 최고관리자·체험 계정도 예외 없음, 허가가 없으면 `reason` 은 `private_app`, 초대 링크 없음. 본인 전용 프로그램은 5 이상의 연결 파일을 씀 (raju-auth 0.5.0). 0.5.1 부터 본인 전용은 사이트 설정의 사이트 종류가 "개인"인 곳에서만 등록·선택할 수 있음 |
