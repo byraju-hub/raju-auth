@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// 설치 화면. 브라우저에서 /auth/install/ 을 열고 DB 정보, 교회 이름, 첫 최고관리자를 입력하면 끝난다.
+// 설치 화면. 브라우저에서 /auth/install/ 을 열고 DB 정보, 사이트 종류와 이름, 첫 최고관리자를 입력하면 끝난다.
 // 설치가 끝나면 data/config.php 가 생기고, 그 뒤로 이 화면은 새 버전의 데이터베이스 변경만 적용한다.
 
 require dirname(__DIR__) . '/lib/bootstrap.php';
@@ -18,7 +18,7 @@ session_start();
 function install_page(string $title, string $content, int $step = 0): never
 {
     global $base;
-    $steps = ['환경 점검', '데이터베이스', '교회와 최고관리자', '완료'];
+    $steps = ['환경 점검', '데이터베이스', '사이트와 최고관리자', '완료'];
     $nav = '';
     if ($step > 0) {
         $nav = '<ol class="steps">';
@@ -105,11 +105,12 @@ if (is_post()) {
                 }
             }
         } elseif ($act === 'install') {
-            $f = ['site' => trim((string)($_POST['site'] ?? '')), 'aname' => trim((string)($_POST['aname'] ?? '')), 'login' => trim((string)($_POST['login'] ?? ''))];
+            $kind = (string)($_POST['kind'] ?? 'church');
+            $f = ['kind' => isset(SITE_KIND_LABELS[$kind]) ? $kind : 'church', 'site' => trim((string)($_POST['site'] ?? '')), 'aname' => trim((string)($_POST['aname'] ?? '')), 'login' => trim((string)($_POST['login'] ?? ''))];
             $pw = (string)($_POST['pw'] ?? '');
             $S['admin_form'] = $f;
             $import = !empty($S['cm']) && ($_POST['mode'] ?? '') === 'import';
-            if ($f['site'] === '' || mb_strlen($f['site']) > 50) $error = '교회 이름을 입력해 주세요. (50자 이하)';
+            if ($f['site'] === '' || mb_strlen($f['site']) > 50) $error = '사이트 이름을 입력해 주세요. (50자 이하)';
             elseif ($import) $error = '';
             elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@\-]{2,49}$/', $f['login'])) $error = '아이디는 영문, 숫자, - _ . @ 로 3자 이상 만들어 주세요.';
             elseif ($f['aname'] === '' || mb_strlen($f['aname']) > 50) $error = '이름을 입력해 주세요.';
@@ -127,6 +128,7 @@ if (is_post()) {
                     run_migrations($pdo, $p, AU_ROOT . '/migrations');
                     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('installed_at', ?)")->execute([json_encode(date('c'))]);
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_name', ?)")->execute([json_encode($f['site'], JSON_UNESCAPED_UNICODE)]);
+                    $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_kind', ?)")->execute([json_encode($f['kind'])]);
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('cm_prefix', ?)")->execute([json_encode('cm_')]);
                     if ($import) {
                         // 교적 계정을 비밀번호 해시째 가져온다. 교적 최고관리자가 raju-auth 최고관리자가 된다.
@@ -194,14 +196,15 @@ if ($step === 2) {
 
 if ($step === 3) {
     $cm = $S['cm'] ?? null;
-    $a = $S['admin_form'] ?? ['site' => (string)($cm['church'] ?? ''), 'aname' => '', 'login' => ''];
+    $a = $S['admin_form'] ?? ['kind' => 'church', 'site' => (string)($cm['church'] ?? ''), 'aname' => '', 'login' => ''];
     $importChoice = $cm ? '<div class="panel"><p><b>이 데이터베이스에서 교적 관리를 찾았습니다.</b> 교적 계정 ' . (int)$cm['users'] . '개(최고관리자 ' . (int)$cm['supers'] . '명)를 그대로 가져오면, 교인들은 지금 아이디와 비밀번호로 로그인하고 교적 최고관리자가 raju-auth 최고관리자가 됩니다.</p>'
         . '<div class="field check"><label><input type="radio" name="mode" value="import" checked> 교적 계정으로 시작 (권장)</label></div>'
         . '<div class="field check"><label><input type="radio" name="mode" value="new"> 교적 계정을 가져오지 않고 새 최고관리자 만들기</label></div>'
         . '<p class="muted small">교적 계정으로 시작하면 아래 최고관리자 칸은 비워 두세요.</p></div>' : '';
-    install_page('교회와 최고관리자', $err . '<h1>교회와 최고관리자</h1><p class="sub">최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 나중에 여러 명으로 늘릴 수 있습니다.</p>'
+    install_page('사이트와 최고관리자', $err . '<h1>사이트와 최고관리자</h1><p class="sub">최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 나중에 여러 명으로 늘릴 수 있습니다.</p>'
         . '<form method="post" autocomplete="off">' . $icsrf() . '<input type="hidden" name="act" value="install">' . $importChoice
-        . field('교회 이름', 'site', $a['site'], 'text', ['placeholder' => '예: 은혜교회'])
+        . select_field('사이트 종류', 'kind', SITE_KIND_LABELS, (string)($a['kind'] ?? 'church'), '개인 사이트에서만 프로그램을 "본인 전용"으로 정할 수 있습니다. 나중에 설정에서 바꿀 수 있습니다.')
+        . field('사이트 이름', 'site', $a['site'], 'text', ['placeholder' => '예: 은혜교회, 라주 연구소'], '로그인 화면 맨 위에 보입니다.')
         . field('이름', 'aname', $a['aname'], 'text', ['placeholder' => '예: 김은혜'])
         . field('아이디', 'login', $a['login'], 'text', ['autocomplete' => 'username'])
         . field('비밀번호', 'pw', '', 'password', ['autocomplete' => 'new-password'], '8자 이상')

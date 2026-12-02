@@ -170,13 +170,14 @@ $r = $inst->get('/auth/');
 ok($r['status'] === 303 && str_ends_with($r['location'], '/auth/install/'), '설치 전에는 설치 화면으로 보냄', $r['location']);
 $inst->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
 $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => $db['host'] . ':' . $db['port'], 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
-ok(str_contains($inst->get('/auth/install/')['body'], '<h1>교회와 최고관리자'), 'DB 연결 단계 통과', preg_match('/notice err[^>]*>(.*?)<\/div>/s', $r['body'], $mm) ? $mm[1] : $r['body']);
+ok(str_contains($inst->get('/auth/install/')['body'], '<h1>사이트와 최고관리자'), 'DB 연결 단계 통과', preg_match('/notice err[^>]*>(.*?)<\/div>/s', $r['body'], $mm) ? $mm[1] : $r['body']);
 ok(str_contains($inst->get('/auth/install/')['body'], '교적 계정 4개(최고관리자 1명)'), '설치 화면이 같은 DB 의 교적을 찾음 (체험 계정 빼고 4개)');
-$r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mode' => 'import', 'site' => '시험교회', 'aname' => '', 'login' => '', 'pw' => '', 'pw2' => '']);
+$r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mode' => 'import', 'kind' => 'church', 'site' => '시험교회', 'aname' => '', 'login' => '', 'pw' => '', 'pw2' => '']);
 ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
+ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"church"' && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_name'")->fetchColumn() === json_encode('시험교회', JSON_UNESCAPED_UNICODE), '설치 때 고른 사이트 종류와 이름이 저장됨');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
-ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 5, '연결 규칙 버전 5 기록');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 6, '연결 규칙 버전 6 기록');
 $imp = pdo()->query("SELECT login_id, status, member_status, person_id, is_super, imported_from FROM au_accounts ORDER BY login_id")->fetchAll(PDO::FETCH_UNIQUE);
 ok(count($imp) === 4 && !isset($imp['demo']), '교적 계정 4개를 가져오고 체험 계정은 빼놓음', json_encode($imp, JSON_UNESCAPED_UNICODE));
 ok(($imp['admin']['is_super'] ?? 0) == 1 && ($imp['office']['person_id'] ?? '') === $P2 && ($imp['office']['member_status'] ?? '') === 'verified', '최고관리자 그대로, 교인 연결 그대로');
@@ -187,7 +188,7 @@ function RajuAuthClientDetect(): bool
     global $ROOT;
     require_once $ROOT . '/server/client/raju-auth-client.php';
     $d = RajuAuthClient::detect(pdo(), 'au_');
-    return $d['installed'] && $d['contract'] === 5;
+    return $d['installed'] && $d['contract'] === RajuAuthClient::CONTRACT;
 }
 ok($inst->get('/auth/lib/db.php')['status'] === 403 && $inst->get('/auth/data/config.php')['status'] === 403, '서버용 폴더는 열리지 않음 (시험 라우터 기준)');
 
@@ -233,6 +234,15 @@ $r = $U->follow($U->get($cb));
 ok($r['status'] === 200 && ($U->json($r)['account']['name'] ?? '') === '김교인', '입장권으로 가입 즉시 사용 프로그램에 들어감', $r['body']);
 $r2 = (new Browser('replay'))->get($cb);
 ok($r2['status'] === 401, '같은 입장권은 두 번 쓸 수 없음');
+// 조용한 입장 (연결 규칙 6)
+$r = $U->get('/auth/login?app=open1&return=' . rawurlencode('/app2/books?id=3') . '&silent=1');
+ok($r['status'] === 303 && str_starts_with($r['location'], '/app2/callback.php?t='), '조용한 입장: 로그인했으면 입장권', $r['location']);
+$r = (new Browser('anon-silent'))->get('/auth/login?app=open1&return=' . rawurlencode('/app2/books?id=3') . '&silent=1');
+ok($r['status'] === 303 && $r['location'] === '/app2/books?id=3', '조용한 입장: 로그인하지 않았으면 로그인 화면 없이 그냥 돌려보냄', $r['status'] . ' ' . $r['location']);
+$r = $U->get('/auth/login?app=demo&return=/app/&silent=1');
+ok($r['status'] === 303 && $r['location'] === '/app/', '조용한 입장: 사용 허가·보안 수준이 모자라도 안내 화면 없이 돌려보냄', $r['status'] . ' ' . $r['location']);
+$r = $U->get('/auth/login?app=open1&return=' . rawurlencode('https://evil.example/') . '&silent=1');
+ok($r['status'] === 303 && str_starts_with($r['location'], '/app2/callback.php') && !str_contains($r['location'], 'evil'), '조용한 입장도 돌아갈 주소를 거름', $r['location']);
 
 // ---------- 4. 담당자 허가 프로그램 ----------
 section('4. 담당자 허가');

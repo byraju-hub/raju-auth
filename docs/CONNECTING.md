@@ -1,4 +1,4 @@
-# 새 프로그램 연결 안내 (연결 규칙 버전 5)
+# 새 프로그램 연결 안내 (연결 규칙 버전 6)
 
 raju 프로그램(교적, 재정, 부서, 주보, 통독, raju-board …)이 raju-auth 로그인을 쓰는 방법입니다. 모든 프로그램이 이 규칙 하나를 따릅니다.
 
@@ -70,6 +70,23 @@ session_regenerate_id(true);                 // 세션 고정 공격 방지
 $_SESSION['raju_auth'] = $r['state'];        // ['sid' => …, 'aid' => …, 'app' => 'fm']
 header('Location: ' . $ra->safeReturn((string)($_GET['r'] ?? '')), true, 303);
 ```
+
+### 조용한 입장 (연결 규칙 6)
+
+누구나 보는 화면(게시판 등)은 방문자를 매번 raju-auth 로 보내지 않습니다. 그러면 raju-auth 에 로그인한 사람도 그 프로그램에서는 [로그인]을 한 번 더 눌러야 합니다.
+raju-auth 는 로그인하면 사이트 전체(`/`)에 `au_who` 쿠키를 둡니다(로그인 값이 아니라 세션 번호의 서명). 이 값이 있으면 화면을 보여 주기 전에 한 번만 조용히 다녀옵니다.
+
+```php
+// 이 프로그램의 세션이 없을 때, GET 화면에서만
+$who = RajuAuthClient::signedInHint();
+if ($who !== '' && ($_COOKIE['xx_try'] ?? '') !== hash('sha256', $who)) {
+    setcookie('xx_try', hash('sha256', $who), ['path' => '/xx/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    header('Location: ' . $ra->silentUrl(), true, 302);   // /auth/login?app=xx&return=…&silent=1
+    exit;
+}
+```
+
+raju-auth 는 로그인이 살아 있고 사용 허가·보안 수준이 맞으면 입장권을 붙여 보내고, 아니면 **로그인 화면이나 안내 화면 없이** `return` 으로 그냥 돌려보냅니다. 돌아온 뒤에도 세션이 없으면 시도 표시(`xx_try`)가 같아 다시 보내지 않으므로 되풀이되지 않습니다. 다시 로그인하면 `au_who` 값이 바뀌어 한 번 더 시도합니다. 연결 규칙 5 이하의 raju-auth 는 `silent` 를 몰라 로그인 화면을 보이므로, `detect()` 로 6 이상인지 확인한 뒤에 씁니다.
 
 ### 요청마다
 
@@ -196,3 +213,4 @@ raju-auth 관리 › 프로그램에서도 내용 없는 초대 링크를 만들
 | 3 | `verifyPassword()` (raju-auth 0.3.0) |
 | 4 | `createInvite(..., delegated: true)`: 프로그램이 권한을 확인한 담당자가 초대 (raju-auth 0.4.0) |
 | 5 | 가입 방식 `private`(본인 전용): 사용 허가가 있는 계정만 들어가며 최고관리자·체험 계정도 예외 없음, 허가가 없으면 `reason` 은 `private_app`, 초대 링크 없음. 본인 전용 프로그램은 5 이상의 연결 파일을 씀 (raju-auth 0.5.0). 0.5.1 부터 본인 전용은 사이트 설정의 사이트 종류가 "개인"인 곳에서만 등록·선택할 수 있음 |
+| 6 | 조용한 입장: `/login?…&silent=1`, `silentUrl()`, `signedInHint()` (raju-auth 0.6.0) |

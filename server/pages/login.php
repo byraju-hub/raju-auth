@@ -5,6 +5,7 @@ declare(strict_types=1);
 //   /login?app=fm&return=/fm/…  프로그램이 보낸 경우: 확인을 마치면 1회용 입장권을 붙여 프로그램으로 돌려보낸다.
 //   /login?next=/auth/…         raju-auth 안의 화면으로 돌아가는 경우
 //   level=2                      이 작업에 필요한 보안 수준 (프로그램 기본보다 높을 때만)
+//   silent=1                     조용한 입장(연결 규칙 6): 들어갈 수 있으면 입장권을 주고, 아니면 화면 없이 프로그램으로 돌려보낸다
 // 이미 로그인되어 있으면 사용 허가와 보안 수준만 확인하고, 모자라면 비밀번호를 다시 묻는다.
 
 $appCode = in_get('app', 20);
@@ -23,6 +24,12 @@ $keep = ['app' => $app['code'] ?? null, 'return' => $app ? $return : null, 'next
 
 $error = '';
 $sess = current_session();
+
+// 조용한 입장: 프로그램이 "이미 로그인했으면 들여보내 달라"고 물을 때. 로그인 화면·비밀번호 확인·안내 화면을 띄우지 않는다.
+if ($app && !is_post() && in_get('silent', 1) === '1') {
+    if ($sess && (int)$sess['must_change_password'] !== 1 && app_access($sess, $app)['allowed'] && level_ok($sess, $need)) send_with_ticket($sess, $app, $return);
+    redirect($return);
+}
 
 if (is_post()) {
     if (!csrf_ok()) {

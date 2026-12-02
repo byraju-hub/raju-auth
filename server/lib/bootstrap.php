@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // raju-auth 공통 시작 파일. 모든 화면 요청이 index.php 를 거쳐 여기로 온다.
 
-const AU_VERSION = '0.5.4';
+const AU_VERSION = '0.6.0';
 define('AU_ROOT', dirname(__DIR__));   // 설치 폴더 (예: 사이트의 /auth)
 define('AU_DATA', AU_ROOT . '/data');  // 설정·로그. 웹에서 직접 열리지 않는다.
 
