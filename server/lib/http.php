@@ -40,13 +40,13 @@ function is_post(): bool
     return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 }
 
-/** 화면 응답에 붙이는 보안 헤더. 다른 사이트가 끼워 넣지 못하게 하고, 이 폴더의 파일만 읽게 한다. */
+/** 화면 응답에 붙이는 보안 헤더. 같은 사이트 밖에서는 끼워 넣지 못하게 하고(같은 사이트의 관리 화면 틀 안에서는 열림), 이 폴더의 파일만 읽게 한다. */
 function security_headers(): void
 {
     header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: DENY');
+    header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: same-origin');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Cache-Control: no-store');
     if (is_https()) header('Strict-Transport-Security: max-age=15552000');
