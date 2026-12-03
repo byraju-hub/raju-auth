@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 const AU_SETTING_DEFAULTS = [
     'site_name' => '',              // 사이트 이름(교회·회사·기관 이름 등). 로그인 화면 맨 위에 보인다.
+    'font' => '',                   // 글꼴 (AU_FONTS 의 key). 비우면 기기 글꼴
     'site_kind' => 'church',        // personal 개인 · church 교회 · company 회사 · organization 기관 · other 기타 ("본인 전용" 프로그램은 개인 사이트에서만)
     'signup_enabled' => true,       // 본인 가입을 받는가
     'password_min' => 8,            // 비밀번호 최소 길이
@@ -60,4 +61,71 @@ function is_personal_site(): bool
 function site_name(): string
 {
     return (string)setting('site_name');
+}
+
+/**
+ * 고를 수 있는 글꼴. 모두 상업적으로도 무료로 쓸 수 있는 글꼴(SIL 오픈 폰트 라이선스)이다.
+ * css 가 null 이면 내려받지 않는다. 웹폰트는 방문자의 브라우저가 Google Fonts 또는 jsDelivr 에서 받는다.
+ * 글꼴 규칙(assets/auth.css 의 html[data-font=…], .ff-…)은 여기 key 와 같은 이름으로 미리 적어 둔다(CSP 때문에 화면에 style 을 쓰지 못한다).
+ */
+const AU_FONT_SANS = '"Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
+const AU_FONT_SERIF = '"Nanum Myeongjo", AppleMyungjo, Batang, serif';
+const AU_GFONT = 'https://fonts.googleapis.com/css2?family=';
+const AU_FONTS = [
+    '' => ['name' => '기기 기본 글꼴', 'kind' => '고딕', 'css' => null, 'note' => '내려받지 않아 가장 빠릅니다. 윈도는 맑은 고딕, 아이폰·맥은 애플 고딕으로 보입니다.'],
+    'pretendard' => ['name' => 'Pretendard', 'kind' => '고딕', 'note' => '화면용으로 많이 쓰는 깔끔한 고딕',
+        'css' => 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'],
+    'noto-sans-kr' => ['name' => 'Noto Sans KR (본고딕)', 'kind' => '고딕', 'note' => '구글과 어도비가 만든 표준 고딕', 'css' => AU_GFONT . 'Noto+Sans+KR:wght@400;500;600;700&display=swap'],
+    'nanum-gothic' => ['name' => '나눔고딕', 'kind' => '고딕', 'note' => '네이버가 만든 익숙한 고딕', 'css' => AU_GFONT . 'Nanum+Gothic:wght@400;700&display=swap'],
+    'ibm-plex-sans-kr' => ['name' => 'IBM Plex Sans KR', 'kind' => '고딕', 'note' => '단정하고 또렷한 고딕', 'css' => AU_GFONT . 'IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap'],
+    'gowun-dodum' => ['name' => '고운돋움', 'kind' => '고딕', 'note' => '부드럽고 따뜻한 돋움 (굵기 한 가지)', 'css' => AU_GFONT . 'Gowun+Dodum&display=swap'],
+    'noto-serif-kr' => ['name' => 'Noto Serif KR (본명조)', 'kind' => '명조', 'note' => '구글과 어도비가 만든 표준 명조', 'css' => AU_GFONT . 'Noto+Serif+KR:wght@400;500;600;700&display=swap'],
+    'nanum-myeongjo' => ['name' => '나눔명조', 'kind' => '명조', 'note' => '네이버가 만든 익숙한 명조', 'css' => AU_GFONT . 'Nanum+Myeongjo:wght@400;700&display=swap'],
+    'gowun-batang' => ['name' => '고운바탕', 'kind' => '명조', 'note' => '글이 긴 화면에 어울리는 부드러운 바탕', 'css' => AU_GFONT . 'Gowun+Batang:wght@400;700&display=swap'],
+];
+
+/** 지금 고른 글꼴의 key ('' = 기기 기본) */
+function site_font(): string
+{
+    $k = (string)setting('font');
+    return isset(AU_FONTS[$k]) ? $k : '';
+}
+
+/**
+ * 이 화면이 내려받아야 할 글꼴 key 들. 사이트 설정 화면은 모든 글꼴을 미리 보여 주므로 전부.
+ * 설치 전·DB 오류일 때는 아무것도 내려받지 않는다.
+ */
+function fonts_needed(): array
+{
+    try {
+        if (!au_config()) return [];
+        $keys = req_path() === '/admin/settings' ? array_keys(AU_FONTS) : [site_font()];
+    } catch (Throwable) {
+        return [];
+    }
+    return array_values(array_filter($keys, fn($k) => $k !== '' && AU_FONTS[$k]['css'] !== null));
+}
+
+/** 글꼴을 내려받는 곳 (CSP 에 더할 주소) @return array{style: string[], font: string[]} */
+function font_sources(): array
+{
+    $style = [];
+    $font = [];
+    foreach (fonts_needed() as $k) {
+        $host = (string)parse_url((string)AU_FONTS[$k]['css'], PHP_URL_HOST);
+        $style[$host] = 'https://' . $host;
+        $font[$host === 'fonts.googleapis.com' ? 'fonts.gstatic.com' : $host] = 'https://' . ($host === 'fonts.googleapis.com' ? 'fonts.gstatic.com' : $host);
+    }
+    return ['style' => array_values($style), 'font' => array_values($font)];
+}
+
+/** <head> 에 넣을 글꼴 내려받기 (없으면 빈 글) */
+function font_head(): string
+{
+    $out = '';
+    foreach (fonts_needed() as $k) {
+        if (str_contains((string)AU_FONTS[$k]['css'], 'fonts.googleapis.com') && !str_contains($out, 'preconnect')) $out .= '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
+        $out .= '<link rel="stylesheet" href="' . h((string)AU_FONTS[$k]['css']) . '">';
+    }
+    return $out;
 }

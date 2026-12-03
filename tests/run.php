@@ -117,7 +117,7 @@ final class Browser
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $head = substr($res, 0, $hs);
         preg_match('/^Location:\s*(.+)$/mi', $head, $m);
-        return ['status' => $status, 'location' => trim($m[1] ?? ''), 'body' => substr($res, $hs)];
+        return ['status' => $status, 'location' => trim($m[1] ?? ''), 'body' => substr($res, $hs), 'head' => $head];
     }
     public function get(string $url): array
     {
@@ -503,6 +503,22 @@ $Dup->submit('/auth/signup', '/auth/signup', ['name' => '중복', 'login_id' => 
 ok((int)pdo()->query("SELECT COUNT(*) FROM au_attempts WHERE kind = 'signup'")->fetchColumn() === $before + 1, '이미 쓰는 아이디로 가입을 시도한 것도 횟수에 셈');
 pdo()->exec("DELETE FROM au_attempts WHERE kind = 'signup'");
 $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
+
+section('10-1c. 글꼴 (0.6.2)');
+$g = new Browser('font-guest');
+$r = $g->get('/auth/login');
+ok(!str_contains($r['body'], 'data-font') && !str_contains($r['head'], 'fonts.googleapis.com'), '기본 글꼴은 아무것도 내려받지 않음');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['font' => 'noto-sans-kr']);
+ok($r['status'] === 303 && pdo()->query("SELECT v FROM au_settings WHERE k = 'font'")->fetchColumn() === '"noto-sans-kr"', '글꼴을 고르면 저장됨', $r['body']);
+$r = $g->get('/auth/login');
+ok(str_contains($r['body'], 'data-font="noto-sans-kr"') && str_contains($r['body'], 'fonts.googleapis.com/css2?family=Noto+Sans+KR') && str_contains($r['head'], 'font-src https://fonts.gstatic.com') && str_contains($r['head'], "style-src 'self' https://fonts.googleapis.com"), '고른 웹폰트와 그 주소만 CSP 에 열림');
+ok(!str_contains($r['head'], 'jsdelivr'), '고르지 않은 글꼴 주소는 열리지 않음');
+$r = $A->get('/auth/admin/settings');
+ok(substr_count($r['body'], 'name="font"') === 9 && str_contains($r['head'], 'cdn.jsdelivr.net'), '설정 화면은 모든 글꼴을 미리 보여 줌');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['font' => 'evil.example/x.css']);
+ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'font'")->fetchColumn() === '"noto-sans-kr"', '목록에 없는 글꼴 값은 무시됨');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['font' => '']);
+ok(!str_contains($g->get('/auth/login')['head'], 'fonts.googleapis.com'), '기기 기본 글꼴로 되돌림');
 
 section('10-2. 로그인 표시');
 $W = new Browser('who');

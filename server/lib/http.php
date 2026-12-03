@@ -46,7 +46,11 @@ function security_headers(): void
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: same-origin');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
+    // 웹폰트를 고른 경우에만 그 글꼴을 내려받는 주소를 더한다
+    $fs = font_sources();
+    $style = implode(' ', array_merge(["'self'"], $fs['style']));
+    $font = $fs['font'] ? 'font-src ' . implode(' ', $fs['font']) . '; ' : '';
+    header("Content-Security-Policy: default-src 'none'; style-src {$style}; {$font}script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Cache-Control: no-store');
     if (is_https()) header('Strict-Transport-Security: max-age=15552000');
