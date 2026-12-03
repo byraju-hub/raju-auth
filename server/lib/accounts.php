@@ -4,7 +4,16 @@ declare(strict_types=1);
 // 계정: 찾기, 만들기, 비밀번호, 입력 확인.
 
 const STATUS_LABELS = ['active' => '사용', 'suspended' => '정지', 'withdrawn' => '탈퇴'];
-const MEMBER_LABELS = ['none' => '교인 확인 전', 'requested' => '교인 확인 요청', 'verified' => '교인 확인됨'];
+/** 교인(교회) 또는 구성원 확인 상태의 이름 */
+function member_label(string $status): string
+{
+    $w = site_member_word();
+    return match ($status) {
+        'requested' => "{$w} 확인 요청",
+        'verified' => "{$w} 확인됨",
+        default => "{$w} 확인 전",
+    };
+}
 
 function account_by_id(int $id): ?array
 {

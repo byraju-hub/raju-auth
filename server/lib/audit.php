@@ -51,6 +51,8 @@ function audit(string $action, ?int $targetId = null, string $detail = '', ?stri
             'INSERT INTO ' . t('audit_log') . ' (actor_id, actor_name, target_id, app_code, action, detail, ip) VALUES (?,?,?,?,?,?,?)',
             [$actor['id'] ?? null, mb_substr((string)($actor['name'] ?? ''), 0, 50), $targetId, $app, $action, mb_substr($detail, 0, 255), client_ip()]
         );
+        // 프로그램에 들어갈 때마다 쌓이는 입장 기록은 90일이 지나면 정리한다 (가끔)
+        if (random_int(1, 200) === 1) q('DELETE FROM ' . t('audit_log') . " WHERE action = 'ticket' AND created_at < (NOW() - INTERVAL 90 DAY)");
     } catch (Throwable $e) {
         au_log('error', 'audit: ' . $e->getMessage());
     }

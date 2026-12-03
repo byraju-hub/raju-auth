@@ -20,7 +20,7 @@ function mail_sent_today(): int
 function send_mail(string $to, string $subject, string $text): bool
 {
     if (!mail_enabled() || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
-    if (mail_sent_today() > (int)setting('mail_daily_limit')) {
+    if (mail_sent_today() >= (int)setting('mail_daily_limit')) {
         au_log('warn', 'mail: daily limit reached');
         return false;
     }

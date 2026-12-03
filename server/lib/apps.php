@@ -41,6 +41,12 @@ function app_access(array $account, array $app, ?array $grant = null): array
     return RajuAuthClient::decideAccess($account, $app, $grant);
 }
 
+/** 이 프로그램에 사용 허가가 살아 있는 책임자가 한 명뿐인가 */
+function last_active_manager(string $code): bool
+{
+    return (int)val('SELECT COUNT(*) FROM ' . t('grants') . " WHERE app_code = ? AND is_manager = 1 AND status = 'active'", [$code]) <= 1;
+}
+
 /** 이 프로그램의 설정과 사용 허가를 정할 수 있는가 (최고관리자, 그 프로그램의 책임자. 본인 전용은 책임자만) */
 function can_manage_app(array $me, string $code): bool
 {

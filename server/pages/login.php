@@ -90,7 +90,7 @@ if ($sess) {
             if ($access['reason'] === 'no_grant' && $sess['member_status'] === 'verified') {
                 $extra = post_button(url('/'), $app['name'] . ' 사용 신청', ['act' => 'request_grant', 'app' => $app['code']], 'btn primary', '', 'send');
             } elseif ($access['reason'] === 'member_unverified' || ($access['reason'] === 'no_grant' && $sess['member_status'] !== 'verified')) {
-                $extra = '<p class="sub">먼저 <a href="' . h(url('/')) . '">첫 화면</a>에서 교인 확인을 요청해 주세요. 담당자가 확인한 뒤 사용을 신청할 수 있습니다.</p>';
+                $extra = '<p class="sub">먼저 <a href="' . h(url('/')) . '">첫 화면</a>에서 ' . site_member_word() . ' 확인을 요청해 주세요. 담당자가 확인한 뒤 사용을 신청할 수 있습니다.</p>';
             }
             render('사용 허가 필요', app_icon($app['code'], 'lg') . '<h1>' . h($app['name']) . '</h1>' . notice('warn', h($msg)) . $extra
                 . '<div class="actions"><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a>'
@@ -119,7 +119,7 @@ $forgot = mail_enabled()
     : '<span class="muted">' . icon('key-round') . '비밀번호를 잊었으면 담당자에게 임시 비밀번호를 요청하세요.</span>';
 $signup = setting('signup_enabled') ? '<a href="' . h(url('/signup', $keep)) . '">' . icon('user-plus') . '처음이세요? 가입하기</a>' : '';
 $demoHint = in_get('demo', 1) === '1' && demo_account() ? notice('info', '체험 계정: 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>') : '';
-$intro = $app ? '<p class="sub"><b>' . h($app['name']) . '</b>에 들어가려면 로그인해 주세요.</p>' : '<p class="sub">한 계정으로 교회의 모든 프로그램을 씁니다.</p>';
+$intro = $app ? '<p class="sub"><b>' . h($app['name']) . '</b>에 들어가려면 로그인해 주세요.</p>' : '<p class="sub">한 계정으로 ' . (setting('site_kind') === 'personal' ? '내' : (setting('site_kind') === 'church' ? '교회의' : '이 사이트의')) . ' 모든 프로그램을 씁니다.</p>';
 
 render('로그인', ($app ? app_icon($app['code'], 'lg') : '') . '<h1>로그인</h1>' . $intro . flash_html() . $demoHint . $err
     . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="login">'

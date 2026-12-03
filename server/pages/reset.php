@@ -17,10 +17,14 @@ if (is_post()) {
     if (!csrf_ok()) $error = CSRF_MESSAGE;
     elseif ($e = valid_password($pw, in_raw('password2'), $acc['login_id'])) $error = $e;
     else {
-        tx(function () use ($tok, $acc, $pw) {
-            q('UPDATE ' . t('email_tokens') . ' SET used_at = NOW() WHERE id = ? AND used_at IS NULL', [$tok['id']]);
+        $used = tx(function () use ($tok, $acc, $pw): bool {
+            // 같은 링크를 동시에 두 번 쓰면 한쪽만 통과한다
+            if (q('UPDATE ' . t('email_tokens') . ' SET used_at = NOW() WHERE id = ? AND used_at IS NULL', [$tok['id']])->rowCount() !== 1) return false;
+            q('UPDATE ' . t('email_tokens') . " SET used_at = NOW() WHERE account_id = ? AND kind = 'reset' AND used_at IS NULL", [$acc['id']]);
             set_password((int)$acc['id'], $pw, false);
+            return true;
         });
+        if (!$used) redirect(url('/reset', ['t' => $tokIn]));
         $business = is_super($acc) || (int)$acc['is_account_manager'] === 1
             || (int)val('SELECT COUNT(*) FROM ' . t('grants') . " g JOIN " . t('apps') . " a ON a.code = g.app_code WHERE g.account_id = ? AND g.status = 'active' AND a.signup_mode <> 'open'", [$acc['id']]) > 0;
         audit('password_reset_self', (int)$acc['id'], $business ? '업무 권한 계정' : '', null, $acc);

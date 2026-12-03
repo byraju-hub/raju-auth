@@ -13,9 +13,14 @@ if (val('SELECT id FROM ' . t('accounts') . ' WHERE verified_email = ? AND id <>
     render('이미 쓰는 이메일', hero_icon('mail', 'warn') . '<h1>확인할 수 없습니다</h1>' . notice('warn', '이 이메일은 다른 계정에서 이미 확인을 마쳤습니다. 다른 이메일을 쓰거나 담당자에게 문의해 주세요.') . '<p><a class="btn" href="' . h(url('/me')) . '">내 정보</a></p>');
 }
 
-tx(function () use ($tok, $acc) {
-    q('UPDATE ' . t('email_tokens') . ' SET used_at = NOW() WHERE id = ?', [$tok['id']]);
-    q('UPDATE ' . t('accounts') . ' SET verified_email = ? WHERE id = ?', [$tok['email'], $acc['id']]);
-});
+try {
+    tx(function () use ($tok, $acc) {
+        q('UPDATE ' . t('email_tokens') . ' SET used_at = NOW() WHERE id = ?', [$tok['id']]);
+        q('UPDATE ' . t('accounts') . ' SET verified_email = ? WHERE id = ?', [$tok['email'], $acc['id']]);
+    });
+} catch (PDOException $e) {
+    if ($e->getCode() !== '23000') throw $e;
+    render('이미 쓰는 이메일', hero_icon('mail', 'warn') . '<h1>확인할 수 없습니다</h1>' . notice('warn', '이 이메일은 다른 계정에서 이미 확인을 마쳤습니다. 다른 이메일을 쓰거나 담당자에게 문의해 주세요.') . '<p><a class="btn" href="' . h(url('/me')) . '">내 정보</a></p>');
+}
 audit('email_verified', (int)$acc['id'], '', null, $acc);
 redirect(current_session() ? url('/me', ['m' => 'email_verified']) : url('/login', ['m' => 'email_verified']));

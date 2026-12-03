@@ -1,7 +1,7 @@
 <?php
 // SPDX-License-Identifier: MIT
 //
-// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 5)
+// raju-auth-client.php — raju-auth 통합 로그인 연결 파일 (연결 규칙 버전 6)
 //
 // Copyright (c) 2026 byraju-hub
 //

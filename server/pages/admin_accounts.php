@@ -32,9 +32,14 @@ switch ($filter) {
         $filter = '';
 }
 if ($search !== '') {
-    $where[] = '(a.name LIKE ? OR a.login_id LIKE ? OR a.phone LIKE ? OR a.email LIKE ?)';
     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
-    array_push($params, $like, $like, $like, $like);
+    if (can_manage_accounts($me)) { // 연락처는 계정을 다루는 사람만 검색할 수 있다
+        $where[] = '(a.name LIKE ? OR a.login_id LIKE ? OR a.phone LIKE ? OR a.email LIKE ?)';
+        array_push($params, $like, $like, $like, $like);
+    } else {
+        $where[] = '(a.name LIKE ? OR a.login_id LIKE ?)';
+        array_push($params, $like, $like);
+    }
 }
 $sqlWhere = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 $total = (int)val('SELECT COUNT(DISTINCT a.id) FROM ' . t('accounts') . ' a' . $join . $sqlWhere, $params);
@@ -69,7 +74,7 @@ foreach ($list as $a) {
     if ((int)$a['is_account_manager']) $tags .= '<span class="tag">계정 담당</span>';
     if ((int)$a['is_demo']) $tags .= '<span class="tag">체험</span>';
     foreach ($requests[(int)$a['id']] ?? [] as $appName) $tags .= '<span class="tag warn">' . h($appName) . ' 신청</span>';
-    $member = $a['member_status'] === 'requested' ? '<span class="tag warn">확인 요청</span>' : h(MEMBER_LABELS[$a['member_status']]);
+    $member = $a['member_status'] === 'requested' ? '<span class="tag warn">확인 요청</span>' : h(member_label($a['member_status']));
     $status = $a['status'] === 'active' ? '사용' : '<span class="tag bad">' . h(STATUS_LABELS[$a['status']]) . '</span>';
     $trs .= '<tr><td><span class="who">' . avatar((string)$a['name']) . '<a href="' . h(url('/admin/account', ['id' => $a['id']])) . '">' . h($a['name']) . '</a>' . $tags . '</span></td>'
         . '<td>' . h($a['login_id']) . '</td><td class="opt">' . $member . '</td><td>' . $status . '</td>'

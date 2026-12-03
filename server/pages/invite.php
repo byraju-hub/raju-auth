@@ -35,6 +35,7 @@ if (is_post()) {
                 audit('signup', $id, '초대 링크', $inv['app_code'], $acc);
                 start_session($id, false);
                 send_verify_mail($acc);
+                $sess = $acc + ['session_id' => 0]; // 가입은 끝났으므로, 실패해도 수락 화면(다시 시도)으로 보여 준다
                 $error = accept_invite($tok, $acc);
                 if ($error === '') redirect($go);
             }

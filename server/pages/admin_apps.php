@@ -34,6 +34,9 @@ if (is_post()) {
                 [$level, $mode, empty($_POST['enabled']) ? 0 : 1, $sort, $app['code']]);
             // 본인 전용으로 바꾸면 바꾼 사람이 책임자가 된다. (아무도 못 들어가는 일이 없게)
             if ($mode === 'private' && $app['signup_mode'] !== 'private') {
+                // 이름 그대로 "본인 전용"이 되도록, 다른 사람의 사용 허가는 정지한다 (기록은 남는다)
+                $cut = q('UPDATE ' . t('grants') . " SET status = 'suspended', is_manager = 0 WHERE app_code = ? AND account_id <> ? AND status IN ('active', 'requested')", [$app['code'], $me['id']])->rowCount();
+                if ($cut > 0) audit('app_update', null, "본인 전용으로 바꾸며 다른 사람의 허가 {$cut}건 정지", $app['code']);
                 q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, is_manager, decided_by, decided_at) VALUES (?, ?, 'active', 1, ?, NOW())
                    ON DUPLICATE KEY UPDATE status = 'active', is_manager = 1, decided_by = VALUES(decided_by), decided_at = NOW()", [$me['id'], $app['code'], $me['id']]);
             }
@@ -62,7 +65,7 @@ foreach (all_apps() as $app) {
 }
 
 render_app('프로그램', '<div class="head"><div class="grow"><h1>프로그램</h1></div></div>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '') . ($newInvite !== '' ? notice('ok', $newInvite) : '')
-    . notice('info', '각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.' . (is_personal_site() ? ' 본인 전용은 사용 허가를 받은 계정만 들어가고 다른 최고관리자에게도 보이지 않습니다. 본인 전용으로 바꾸면 바꾼 사람이 책임자가 됩니다.' : ''))
+    . notice('info', '각 프로그램은 설치할 때 이 목록에 스스로 등록됩니다. 보안 수준 1은 30일 로그인 유지를 그대로 쓰고, 2는 최근 ' . (int)setting('level2_hours') . '시간 안에 비밀번호를 입력했어야 하며 ' . (int)setting('level2_idle_minutes') . '분 동안 쓰지 않으면 다시 묻습니다. 3(인증 앱)은 아직 2와 같게 동작합니다.' . (is_personal_site() ? ' 본인 전용은 사용 허가를 받은 계정만 들어가고 다른 최고관리자에게도 보이지 않습니다. 본인 전용으로 바꾸면 바꾼 사람이 책임자가 되고, 이미 허가받은 다른 사람의 사용은 정지됩니다.' : ''))
     . ($cards !== '' ? $cards : section_card('', '', empty_state('아직 등록된 프로그램이 없습니다.', 'layout-grid'))), admin_tabs($me, 'apps'));
 
 /** 이 프로그램의 쓸 수 있는 초대와 새 초대 만들기 */

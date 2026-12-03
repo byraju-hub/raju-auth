@@ -20,6 +20,12 @@ if ($target > 0) {
     $where[] = '(l.target_id = ? OR l.actor_id = ?)';
     array_push($params, $target, $target);
 }
+// 본인 전용 프로그램의 기록은 그 책임자에게만 보인다
+$hidden = array_values(array_filter(array_column(rows('SELECT code FROM ' . t('apps') . " WHERE signup_mode = 'private'"), 'code'), fn($c) => !in_array($c, $myApps, true)));
+if ($hidden) {
+    $where[] = '(l.app_code IS NULL OR l.app_code NOT IN (' . marks($hidden) . '))';
+    $params = array_merge($params, $hidden);
+}
 $list = rows('SELECT l.*, t.name AS target_name, p.name AS app_name FROM ' . t('audit_log') . ' l
     LEFT JOIN ' . t('accounts') . ' t ON t.id = l.target_id LEFT JOIN ' . t('apps') . ' p ON p.code = l.app_code'
     . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY l.id DESC LIMIT 300', $params);

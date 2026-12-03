@@ -43,6 +43,9 @@ function set_setting(string $k, mixed $v): void
 
 const SITE_KIND_LABELS = ['personal' => '개인', 'church' => '교회', 'company' => '회사', 'organization' => '기관', 'other' => '기타'];
 
+/** 상단 로고 모양 (사이트 종류별). 아이콘 목록에 있는 것만 쓴다. */
+const SITE_KIND_ICONS = ['personal' => 'user-round', 'church' => 'church', 'company' => 'layout-grid', 'organization' => 'users-round', 'other' => 'layout-grid'];
+
 /** 소속 사람을 부르는 말 (가입 화면·첫 화면 문구) */
 function site_member_word(): string
 {

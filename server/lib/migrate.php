@@ -63,6 +63,18 @@ function migration_files(string $dir): array
 /** 아직 적용하지 않은 마이그레이션을 순서대로 적용한다. @return int 적용한 파일 수 */
 function run_migrations(PDO $pdo, string $p, string $dir): int
 {
+    // 설치 화면이 동시에 두 번 열려도 같은 변경이 겹쳐 실행되지 않게 한다
+    $lock = 'raju-auth-migrate-' . $p;
+    $got = (int)$pdo->query('SELECT GET_LOCK(' . $pdo->quote($lock) . ', 20)')->fetchColumn() === 1;
+    try {
+        return run_migrations_locked($pdo, $p, $dir);
+    } finally {
+        if ($got) $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lock) . ')');
+    }
+}
+
+function run_migrations_locked(PDO $pdo, string $p, string $dir): int
+{
     $current = current_schema_version($pdo, $p);
     $applied = 0;
     foreach (migration_files($dir) as $file) {

@@ -379,6 +379,8 @@ pdo()->exec('DELETE FROM au_attempts');
 section('10. 체험 계정과 초대');
 pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id = $Aid");
 $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_on']);
+ok(str_contains($r['body'], '실제 자료도 보게') && (int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE is_demo = 1")->fetchColumn() === 0, '교회 사이트에서는 확인 없이 체험 계정을 켤 수 없음');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_on', 'demo_confirm' => '1']);
 ok($r['status'] === 303 && (int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'demo' AND is_demo = 1 AND is_super = 0")->fetchColumn() === 1, '체험 계정 켜기 (최고관리자 아님)', $r['body']);
 $D = new Browser('demo');
 ok(str_contains($D->get('/auth/login?demo=1')['body'], '체험 계정: 아이디'), '로그인 화면의 체험 안내 (?demo=1)');
@@ -477,6 +479,31 @@ foreach (['company' => '회사', 'organization' => '기관', 'other' => '기타'
     ok($r['status'] === 303 && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"' . $kind . '"' && str_contains($page['body'], 'value="시험교회"'), "사이트 종류를 {$label}(으)로, 이름도 저장", $r['body']);
 }
 
+section('10-1b. 보완 (0.6.1)');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('personal'));
+pdo()->exec("INSERT INTO au_grants (account_id, app_code, status) VALUES ($Uid, 'open1', 'active') ON DUPLICATE KEY UPDATE status = 'active'");
+$r = $A->submit('/auth/admin/apps', '/auth/admin/apps', ['app' => 'open1', 'required_level' => '1', 'signup_mode' => 'private', 'sort_order' => '5', 'enabled' => '1']);
+ok(pdo()->query("SELECT status FROM au_grants WHERE account_id = $Uid AND app_code = 'open1'")->fetchColumn() === 'suspended', '본인 전용으로 바꾸면 다른 사람의 사용 허가는 정지됨', $r['body']);
+$r = $A->submit('/auth/admin/account?id=' . $Aid, '/auth/admin/account?id=' . $Aid, ['act' => 'grant_suspend', 'app' => 'open1']);
+ok(str_contains($r['body'], '마지막 책임자') && pdo()->query("SELECT status FROM au_grants WHERE account_id = $Aid AND app_code = 'open1'")->fetchColumn() === 'active', '본인 전용 프로그램의 마지막 책임자는 정지할 수 없음', $r['body']);
+$r = $A->submit('/auth/admin/account?id=' . $Aid, '/auth/admin/account?id=' . $Aid, ['act' => 'app_manager_unset', 'app' => 'open1']);
+ok(str_contains($r['body'], '마지막 책임자'), '본인 전용 프로그램의 마지막 책임자는 해제할 수 없음');
+$demoId = (int)pdo()->query("SELECT id FROM au_accounts WHERE login_id = 'demo' AND is_demo = 1")->fetchColumn();
+if ($demoId > 0) {
+    $r = $A->submit('/auth/admin/account?id=' . $demoId, '/auth/admin/account?id=' . $demoId, ['act' => 'temp_password']);
+    ok(str_contains($r['body'], '체험 계정에는 쓸 수 없습니다') && (int)pdo()->query("SELECT must_change_password FROM au_accounts WHERE id = $demoId")->fetchColumn() === 0, '체험 계정에는 임시 비밀번호를 발급할 수 없음');
+    $r = $A->submit('/auth/admin/account?id=' . $demoId, '/auth/admin/account?id=' . $demoId, ['act' => 'super_set']);
+    ok(pdo()->query("SELECT is_super FROM au_accounts WHERE id = $demoId")->fetchColumn() == 0, '체험 계정을 최고관리자로 지정할 수 없음');
+}
+pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code = 'open1'");
+pdo()->exec("UPDATE au_grants SET status = 'active' WHERE account_id = $Uid AND app_code = 'open1'");
+$before = (int)pdo()->query("SELECT COUNT(*) FROM au_attempts WHERE kind = 'signup'")->fetchColumn();
+$Dup = new Browser('dupe');
+$Dup->submit('/auth/signup', '/auth/signup', ['name' => '중복', 'login_id' => 'kim', 'password' => 'dup-pass-55', 'password2' => 'dup-pass-55']);
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_attempts WHERE kind = 'signup'")->fetchColumn() === $before + 1, '이미 쓰는 아이디로 가입을 시도한 것도 횟수에 셈');
+pdo()->exec("DELETE FROM au_attempts WHERE kind = 'signup'");
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
+
 section('10-2. 로그인 표시');
 $W = new Browser('who');
 $csrf = preg_match('/name="csrf" value="([^"]+)"/', $W->get('/auth/login')['body'], $mw) ? $mw[1] : '';
@@ -508,7 +535,11 @@ $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'save'
 ok($r['status'] === 303, '사이트 설정 저장', $r['body']);
 ok(str_contains((new Browser('guest'))->get('/auth/signup')['body'], '가입을 받지 않습니다'), '가입 끄기가 반영됨');
 $r = $K->submit('/auth/me', '/auth/me', ['act' => 'profile', 'name' => '김교인', 'phone' => '010-0000-0000', 'email' => 'kim@example.com']);
+ok(str_contains($r['body'], '지금 비밀번호를 입력') && pdo()->query("SELECT email FROM au_accounts WHERE id = $Uid")->fetchColumn() !== 'kim@example.com', '이메일을 바꾸려면 비밀번호를 다시 확인해야 함');
+$r = $K->submit('/auth/me', '/auth/me', ['act' => 'profile', 'name' => '김교인', 'phone' => '010-0000-0000', 'email' => 'kim@example.com', 'current' => 'kim-pass-33']);
 ok($r['status'] === 303 && pdo()->query("SELECT email FROM au_accounts WHERE id = $Uid")->fetchColumn() === 'kim@example.com', '내 정보 저장');
+$r = $K->submit('/auth/me', '/auth/me', ['act' => 'profile', 'name' => '김교인2', 'phone' => '010-0000-0000', 'email' => 'kim@example.com']);
+ok($r['status'] === 303 && pdo()->query("SELECT name FROM au_accounts WHERE id = $Uid")->fetchColumn() === '김교인2', '이메일을 그대로 두면 비밀번호 없이 저장');
 $r = $K->submit('/auth/me', '/auth/me', ['act' => 'others_out']);
 ok($r['status'] === 303, '다른 기기 로그아웃');
 

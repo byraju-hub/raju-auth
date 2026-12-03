@@ -21,6 +21,7 @@ if (is_post()) {
         $id = create_account($f, in_raw('password'), in_raw('password2'));
         if (is_string($id)) {
             $error = $id;
+            if (str_starts_with($id, '이미 쓰고 있는 아이디')) record_attempt('signup'); // 아이디가 있는지 끝없이 알아보지 못하게
         } else {
             record_attempt('signup');
             $acc = account_by_id($id);

@@ -16,10 +16,23 @@ if (is_post()) {
         $name = in_post('name', 50);
         $phone = in_post('phone', 30);
         $email = in_post('email', 190);
+        $changedEmail = $email !== $me['email'];
         if ($e = valid_name($name)) $error = $e;
         elseif (!valid_email($email)) $error = '이메일 주소를 확인해 주세요.';
-        else {
-            $changedEmail = $email !== $me['email'];
+        elseif ($changedEmail && throttled('reauth', $me['login_id'])) $error = '여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요.';
+        elseif ($changedEmail && !check_password($me, in_raw('current'))) {
+            // 이메일은 비밀번호 재설정에 쓰이므로, 바꿀 때는 비밀번호를 다시 확인한다
+            record_attempt('reauth', $me['login_id']);
+            $error = '이메일을 바꾸려면 지금 비밀번호를 입력해 주세요.';
+        } else {
+            if ($changedEmail) clear_attempts('reauth', $me['login_id']);
+            // 확인을 마친 이메일이 있었다면 그 주소로 변경을 알린다
+            if ($changedEmail && (string)$me['verified_email'] !== '') {
+                send_mail((string)$me['verified_email'], '[' . (site_name() ?: 'raju-auth') . '] 이메일이 바뀌었습니다',
+                    "{$me['name']}님, 계정({$me['login_id']})의 이메일이 바뀌었습니다.
+
+직접 바꾸지 않았다면 담당자에게 바로 알려 주세요.");
+            }
             // 이메일을 바꾸면 확인을 다시 받는다. (확인 전 이메일로는 재설정 메일을 보내지 않는다)
             q('UPDATE ' . t('accounts') . ' SET name = ?, phone = ?, email = ?' . ($changedEmail ? ', verified_email = NULL' : '') . ' WHERE id = ?', [$name, $phone, $email, $me['id']]);
             audit('profile_update', (int)$me['id'], $changedEmail ? '이메일 변경' : '');
@@ -80,7 +93,7 @@ function device_label(string $ua): string
     return trim($os . ' ' . $br);
 }
 
-$memberText = MEMBER_LABELS[$me['member_status']] ?? '';
+$memberText = member_label($me['member_status']);
 
 render_app('내 정보', '<div class="head">' . avatar((string)$me['name'], 'lg') . '<div class="grow"><h1>내 정보</h1><p class="muted">아이디 ' . h($me['login_id']) . '</p></div>'
     . '<span class="tag' . ($me['member_status'] === 'verified' ? ' ok' : ($me['member_status'] === 'requested' ? ' warn' : '')) . '">' . icon($me['member_status'] === 'verified' ? 'user-check' : 'user-round') . h($memberText) . '</span></div>'
@@ -89,6 +102,7 @@ render_app('내 정보', '<div class="head">' . avatar((string)$me['name'], 'lg'
         . field('이름', 'name', $me['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
         . field('휴대전화', 'phone', $me['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
         . field('이메일', 'email', $me['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailState)
+        . field('지금 비밀번호 (이메일을 바꿀 때만)', 'current', '', 'password', ['autocomplete' => 'current-password'], '이메일은 비밀번호를 잊었을 때 쓰이므로, 바꿀 때 비밀번호를 한 번 더 확인합니다.')
         . '<div class="actions"><button class="btn primary" type="submit">' . icon('save') . '저장</button><a class="btn" href="' . h(url('/password')) . '">' . icon('key-round') . '비밀번호 변경</a></div></form>')
     . section_card('로그인한 기기', 'monitor', '<ul class="list">' . $srows . '</ul>'
         . (count($sessions) > 1 ? '<div class="actions">' . post_button(url('/me'), '다른 기기 모두 로그아웃', ['act' => 'others_out'], 'btn', '', 'log-out') . '</div>' : ''))

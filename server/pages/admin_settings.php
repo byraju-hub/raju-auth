@@ -51,7 +51,8 @@ if (is_post()) {
             redirect(url('/admin/settings', ['m' => 'saved']));
         }
     } elseif ($error === '' && ($act === 'demo_on' || $act === 'demo_off')) {
-        $error = set_demo_account($act === 'demo_on');
+        if ($act === 'demo_on' && !is_personal_site() && empty($_POST['demo_confirm'])) $error = '체험 계정은 교적·부서처럼 이 사이트의 실제 자료도 보게 됩니다. 아래 확인 칸을 고른 뒤 켜 주세요.';
+        else $error = set_demo_account($act === 'demo_on');
         if ($error === '') {
             audit($act);
             redirect(url('/admin/settings', ['m' => 'saved']));
@@ -89,4 +90,5 @@ render_app('사이트 설정', '<div class="head"><div class="grow"><h1>사이�
     . section_card('체험 계정', 'user-round', '<p class="muted small">데모 사이트용입니다. 아이디 <b>' . DEMO_LOGIN . '</b>, 비밀번호 <b>' . DEMO_PASSWORD . '</b>로 누구나 들어와 모든 프로그램을 구경합니다. 바꾼 내용은 저장되지 않고 통합 로그인 관리 화면은 열 수 없습니다. 재정은 가짜 자료를 보여 주지만 <b>교적·부서 관리는 이 사이트에 있는 자료가 그대로 보입니다.</b> 실제 교인 자료가 있는 사이트에서는 절대 켜지 마세요.</p>'
     . (demo_account()
         ? notice('warn', '체험 계정이 켜져 있습니다.') . post_button(url('/admin/settings'), '체험 계정 끄기', ['act' => 'demo_off'], 'btn', '', 'ban')
-        : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on'], 'btn', '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?', 'user-plus'))), admin_tabs($me, 'settings'));
+        : post_button(url('/admin/settings'), '체험 계정 켜기', ['act' => 'demo_on', 'demo_confirm' => '1'], 'btn',
+            is_personal_site() ? '누구나 demo / 1234 로 들어올 수 있게 됩니다. 켤까요?' : '누구나 demo / 1234 로 들어와 교적·부서 같은 프로그램의 이 사이트 실제 자료를 볼 수 있게 됩니다. 실제 교인·직원 정보가 있다면 켜지 마세요. 정말 켤까요?', 'user-plus'))), admin_tabs($me, 'settings'));
