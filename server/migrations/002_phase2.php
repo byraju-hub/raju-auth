@@ -11,9 +11,12 @@ $opts = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
 return [
     "ALTER TABLE `{p}accounts` MODIFY person_id VARCHAR(36) NULL",
-    "ALTER TABLE `{p}accounts` ADD COLUMN imported_from VARCHAR(20) NOT NULL DEFAULT '' AFTER is_demo",
+    // 중간에 멈췄다가 다시 열어도 같은 결과가 되도록, 이미 있으면 건너뛴다
+    function (PDO $pdo, string $p): void {
+        if (!au_column_exists($pdo, $p . 'accounts', 'imported_from')) $pdo->exec("ALTER TABLE `{$p}accounts` ADD COLUMN imported_from VARCHAR(20) NOT NULL DEFAULT '' AFTER is_demo");
+    },
 
-    "CREATE TABLE `{p}invites` (
+    "CREATE TABLE IF NOT EXISTS `{p}invites` (
         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         token_hash CHAR(64) NOT NULL,
         app_code VARCHAR(20) NOT NULL,
@@ -30,7 +33,7 @@ return [
         CONSTRAINT fk_{p}invites_app FOREIGN KEY (app_code) REFERENCES `{p}apps`(code) ON DELETE CASCADE ON UPDATE CASCADE
     ) $opts",
 
-    "CREATE TABLE `{p}invite_uses` (
+    "CREATE TABLE IF NOT EXISTS `{p}invite_uses` (
         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         invite_id INT UNSIGNED NOT NULL,
         account_id INT UNSIGNED NOT NULL,

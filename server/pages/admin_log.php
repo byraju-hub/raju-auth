@@ -37,7 +37,7 @@ foreach ($list as $l) {
         . '<td class="opt">' . h($l['actor_name']) . '</td><td class="opt">' . h($l['app_name'] ?? ($l['app_code'] ?? '')) . '</td><td class="opt">' . h($l['detail']) . '</td><td class="muted nowrap opt">' . h($l['ip']) . '</td></tr>';
 }
 
-$opts = ['' => '모든 기록'] + AU_ACTIONS;
+$opts = ['' => '모든 기록'] + array_map('action_label', array_combine(array_keys(AU_ACTIONS), array_keys(AU_ACTIONS)));
 render_app('기록', '<div class="head"><div class="grow"><h1>기록</h1></div><span class="tag">' . icon('history') . '최근 300건</span></div>'
     . '<section class="card"><form class="search" method="get" action="' . h(url('/admin/log')) . '">' . ($target > 0 ? '<input type="hidden" name="id" value="' . $target . '">' : '')
     . '<label class="sr" for="f_a">종류</label><select id="f_a" name="a">' . implode('', array_map(fn($k, $v) => '<option value="' . h($k) . '"' . ($k === $action ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($opts), $opts)) . '</select>'

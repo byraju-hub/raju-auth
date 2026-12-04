@@ -74,7 +74,7 @@ function cm_import_users(PDO $pdo, string $au, string $cm): int
                IF(u.status = '정지', 'suspended', 'active'),
                IF(u.status = '승인 대기', 'requested', 'verified'),
                IF(u.status = '승인 대기', u.requested_at, NULL),
-               u.person_id,
+               NULLIF(u.person_id, ''),
                IF(u.status = '승인 대기', NULL, COALESCE(u.decided_at, NOW())),
                u.is_super, u.must_change_password, 'cm', u.requested_at, u.last_login_at, NULL
           FROM `{$cm}users` u

@@ -20,11 +20,12 @@ if (is_post()) {
     } elseif (in_post('act', 20) === 'request_grant') {
         $app = app_by_code(in_post('app', 20));
         if (!$app || !(int)$app['enabled'] || $app['signup_mode'] !== 'approval') $error = '신청할 수 없는 프로그램입니다.';
-        elseif ($me['member_status'] !== 'verified') $error = '교인 확인을 마친 뒤 신청할 수 있습니다.';
+        elseif ($me['member_status'] !== 'verified') $error = site_member_word() . ' 확인을 마친 뒤 신청할 수 있습니다.';
         elseif (grant_of((int)$me['id'], $app['code'])) $error = '이미 신청했거나 허가 기록이 있습니다.';
         else {
-            q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, requested_at) VALUES (?, ?, 'requested', NOW())", [$me['id'], $app['code']]);
-            audit('grant_request', (int)$me['id'], '', $app['code']);
+            // 같은 신청이 동시에 두 번 들어와도 한 번만 만든다
+            $made = q('INSERT IGNORE INTO ' . t('grants') . " (account_id, app_code, status, requested_at) VALUES (?, ?, 'requested', NOW())", [$me['id'], $app['code']])->rowCount();
+            if ($made > 0) audit('grant_request', (int)$me['id'], '', $app['code']);
             redirect(url('/', ['m' => 'grant_requested']));
         }
     }
@@ -46,19 +47,19 @@ foreach (all_apps() as $app) {
     if (($g['status'] ?? '') === 'requested') {
         $state = '<span class="state">' . icon('clock') . '신청함 · 담당자 확인 중</span>';
     } elseif ($me['member_status'] !== 'verified') {
-        $state = '<span class="state">' . icon('lock-keyhole') . '교인 확인 뒤 신청</span>';
+        $state = '<span class="state">' . icon('lock-keyhole') . site_member_word() . ' 확인 뒤 신청</span>';
     } elseif ($g === null) {
         $state = post_button(url('/'), '사용 신청', ['act' => 'request_grant', 'app' => $app['code']], 'btn small', '', 'send');
     } else {
-        $state = '<span class="state">' . h(RajuAuthClient::denyMessage($a['reason'], $app['name'])) . '</span>';
+        $state = '<span class="state">' . h(RajuAuthClient::denyMessage($a['reason'], $app['name'], site_member_word())) . '</span>';
     }
     $others .= '<li>' . app_icon($app['code']) . '<span class="grow">' . h($app['name']) . '</span>' . $state . '</li>';
 }
 
 $member = is_demo($me) ? notice('info', '체험 계정입니다. 모든 프로그램을 구경할 수 있고, 바꾼 내용은 저장되지 않습니다.') : match ($me['member_status']) {
     'verified' => '',
-    'requested' => notice('info', '교인 확인을 요청했습니다. 담당자가 확인하면 업무 프로그램 사용을 신청할 수 있습니다.'),
-    default => '<section class="card callout">' . hero_icon('user-check') . '<div><p><b>이 ' . (setting('site_kind') === 'church' ? '교회 교인' : '사이트 구성원') . '이신가요?</b> ' . site_member_word() . ' 확인을 요청하면 담당자가 본인을 확인하고 명단과 연결합니다. 교적·재정 같은 업무 프로그램은 확인을 마친 계정만 신청할 수 있습니다.</p>'
+    'requested' => notice('info', site_member_word() . ' 확인을 요청했습니다. 담당자가 확인하면 업무 프로그램 사용을 신청할 수 있습니다.'),
+    default => '<section class="card callout">' . hero_icon('user-check') . '<div><p><b>이 ' . (setting('site_kind') === 'church' ? '교회 교인' : '사이트 구성원') . '이신가요?</b> ' . site_member_word() . ' 확인을 요청하면 담당자가 본인을 확인하고 명단과 연결합니다. 업무 프로그램은 확인을 마친 계정만 신청할 수 있습니다.</p>'
         . post_button(url('/'), site_member_word() . ' 확인 요청', ['act' => 'request_member'], 'btn primary', '', 'user-check') . '</div></section>',
 };
 

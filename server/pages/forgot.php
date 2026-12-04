@@ -18,7 +18,7 @@ if (is_post()) {
     else {
         record_attempt('reset', $email);
         $acc = row('SELECT * FROM ' . t('accounts') . " WHERE verified_email = ? AND status = 'active'", [$email]);
-        if ($acc) {
+        if ($acc && absolute_url('/') !== '') {
             $tok = new_email_token((int)$acc['id'], 'reset', $email);
             $link = absolute_url(url('/reset', ['t' => $tok]));
             send_mail($email, '[' . (site_name() ?: 'raju-auth') . '] 비밀번호 재설정',

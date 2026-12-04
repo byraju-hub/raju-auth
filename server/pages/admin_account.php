@@ -22,6 +22,7 @@ if (is_post()) {
     $act = in_post('act', 30);
     $appCode = in_post('app', 20);
     if ($error === '') {
+        try {
         $error = (function () use ($act, $appCode, $acc, $me, $canAcc, $isSelf, $id, &$tempShown): string {
             if (is_demo($acc) && in_array($act, ['temp_password', 'suspend', 'super_set', 'manager_set', 'app_manager_set', 'member_verify', 'person_link'], true)) return '체험 계정에는 쓸 수 없습니다.';
             switch ($act) {
@@ -47,6 +48,8 @@ if (is_post()) {
                     return '';
                 case 'temp_password':
                     if (!$canAcc || $isSelf) return '권한이 없습니다.';
+                    // 임시 비밀번호로 로그인하면 그 사람의 권한을 그대로 쓰게 되므로, 프로그램 책임자는 최고관리자만 다룬다
+                    if (!is_super($me) && (int)val('SELECT COUNT(*) FROM ' . t('grants') . " WHERE account_id = ? AND is_manager = 1 AND status = 'active'", [$id]) > 0) return '프로그램 책임자의 임시 비밀번호는 최고관리자만 발급할 수 있습니다.';
                     $pw = temp_password();
                     set_password($id, $pw, true);
                     audit('temp_password', $id);
@@ -85,7 +88,7 @@ if (is_post()) {
                     $app = app_by_code($appCode);
                     if (!$app || !can_manage_app($me, $app['code'])) return '이 프로그램의 사용 허가를 정할 권한이 없습니다.';
                     if ($isSelf && !is_super($me)) return '자기 계정의 사용 허가는 바꿀 수 없습니다.';
-                    if ($act === 'grant_active' && $app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return '교인 확인을 마친 계정에만 허가할 수 있습니다.';
+                    if ($act === 'grant_active' && $app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return site_member_word() . ' 확인을 마친 계정에만 허가할 수 있습니다.';
                     $g = grant_of($id, $app['code']);
                     if ((int)($g['is_manager'] ?? 0) === 1 && !is_super($me)) return '프로그램 책임자의 허가는 최고관리자만 바꿀 수 있습니다.';
                     if ($act !== 'grant_active' && $app['signup_mode'] === 'private' && (int)($g['is_manager'] ?? 0) === 1 && last_active_manager($app['code'])) return '본인 전용 프로그램의 마지막 책임자는 바꿀 수 없습니다. 아무도 들어갈 수 없게 됩니다.';
@@ -104,7 +107,7 @@ if (is_post()) {
                     $app = app_by_code($appCode);
                     if (!$app || ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code']))) return '없는 프로그램입니다.';
                     if ($act === 'app_manager_set') {
-                        if ($app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return '교인 확인을 마친 계정만 책임자로 정할 수 있습니다.';
+                        if ($app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return site_member_word() . ' 확인을 마친 계정만 책임자로 정할 수 있습니다.';
                         q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, is_manager, decided_by, decided_at) VALUES (?, ?, 'active', 1, ?, NOW())
                            ON DUPLICATE KEY UPDATE status = 'active', is_manager = 1, decided_by = VALUES(decided_by), decided_at = NOW()", [$id, $app['code'], $me['id']]);
                     } else {
@@ -116,6 +119,10 @@ if (is_post()) {
             }
             return '알 수 없는 요청입니다.';
         })();
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') throw $e;
+            $error = '같은 값이 이미 있어 저장하지 못했습니다. (같은 교인을 두 계정에 연결하려 했을 수 있습니다.)'; // 동시에 같은 연결을 만든 경우 등
+        }
     }
     if ($error === '' && $tempShown === '') redirect($self . '&m=saved');
     $acc = account_by_id($id);
@@ -134,12 +141,12 @@ if ($tempShown !== '') {
 $facts = [
     '상태' => STATUS_LABELS[$acc['status']],
     site_member_word() . ' 확인' => member_label($acc['member_status']) . ($acc['member_verified_at'] ? ' (' . substr((string)$acc['member_verified_at'], 0, 10) . ')' : ''),
-    '교적 교인' => person_text($acc['person_id']),
     '가입' => fmt_dt($acc['created_at']),
     '마지막 로그인' => fmt_dt($acc['last_login_at']) ?: '-',
 ];
 // 연락처는 계정을 다루는 사람에게만 보인다. (프로그램 책임자는 사용 허가만 정한다)
 if (can_manage_accounts($me)) {
+    $facts['교적 교인'] = person_text($acc['person_id']); // 생년월일·전화 끝자리가 함께 보이므로 계정을 다루는 사람에게만
     $facts['휴대전화'] = $acc['phone'] ?: '-';
     $facts['이메일'] = $acc['email'] === '' ? '-' : $acc['email'] . ($acc['verified_email'] === $acc['email'] ? ' (확인됨)' : ' (확인 전)');
 }
@@ -152,11 +159,11 @@ if ((int)$acc['must_change_password']) $out .= notice('info', '임시 비밀번�
 if ($canAcc) {
     $verified = $acc['member_status'] === 'verified';
     $act = $verified ? 'person_link' : 'member_verify';
-    $out .= '<section class="card"><h2>' . icon('user-check') . '교인 확인</h2>';
+    $out .= '<section class="card"><h2>' . icon('user-check') . site_member_word() . ' 확인</h2>';
     if (!$verified) {
         $out .= $acc['member_status'] === 'requested'
             ? '<p class="sub">' . h(fmt_dt($acc['member_requested_at'])) . '에 확인을 요청했습니다. 본인인지 확인한 뒤 교적의 교인과 연결해 주세요.</p>'
-            : '<p class="sub">본인을 확인했으면 교인으로 표시합니다.</p>';
+            : '<p class="sub">본인을 확인했으면 ' . site_member_word() . '으로 표시합니다.</p>';
     }
     if (cm_people_available()) {
         $pq = in_get('pq', 30);
@@ -181,7 +188,7 @@ if ($canAcc) {
     if ($verified) {
         $out .= '<div class="actions">'
             . ($acc['person_id'] !== null && cm_people_available() ? post_button($self, '교적 연결 해제', ['act' => 'person_link', 'person_id' => ''], 'btn', '', 'unlink') : '')
-            . post_button($self, '교인 확인 취소', ['act' => 'member_unverify'], 'btn danger', '교인 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?', 'user-x') . '</div>';
+            . post_button($self, site_member_word() . ' 확인 취소', ['act' => 'member_unverify'], 'btn danger', site_member_word() . ' 확인을 취소하면 담당자 허가가 필요한 프로그램을 쓸 수 없게 됩니다. 취소할까요?', 'user-x') . '</div>';
     }
     $out .= '</section>';
 }
@@ -199,7 +206,7 @@ if ($apps) {
             'app_disabled' => ['', 'ban', '프로그램 사용 안 함'],
             'grant_suspended' => ['bad', 'ban', '사용 정지'],
             'grant_requested' => ['warn', 'clock', '신청 확인 중'],
-            'member_unverified' => ['', 'lock-keyhole', '교인 확인 필요'],
+            'member_unverified' => ['', 'lock-keyhole', site_member_word() . ' 확인 필요'],
             'account_inactive' => ['bad', 'ban', '계정 사용 불가'],
             'private_app' => ['', 'lock-keyhole', '허가 없음'],
             default => ['', 'x', '허가 없음'],
@@ -236,7 +243,7 @@ if ($canAcc && !$isSelf && !is_demo($acc)) {
         . '</div>');
 }
 if (is_super($me) && !is_demo($acc)) {
-    $out .= section_card('관리 역할', 'shield-check', '<p class="muted small">계정 담당: 교인 확인, 임시 비밀번호 발급, 일반 계정 정지. 최고관리자도 재정의 개인별 헌금처럼 민감한 자료는 그 프로그램에서 역할을 따로 받아야 봅니다.</p><div>'
+    $out .= section_card('관리 역할', 'shield-check', '<p class="muted small">계정 담당: ' . site_member_word() . ' 확인, 임시 비밀번호 발급, 일반 계정 정지. 최고관리자도 재정의 개인별 헌금처럼 민감한 자료는 그 프로그램에서 역할을 따로 받아야 봅니다.</p><div>'
         . (is_super($acc)
             ? post_button($self, '최고관리자 해제', ['act' => 'super_unset'], 'btn', '최고관리자를 해제할까요?', 'user-x')
             : post_button($self, '최고관리자로 지정', ['act' => 'super_set'], 'btn', '최고관리자는 모든 프로그램의 관리 권한을 갖습니다. 지정할까요?', 'shield-check')) . ' '

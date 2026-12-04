@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 // 시도 제한. 비밀번호 맞히기, 가입 반복, 재설정 메일 반복을 막는다.
 //   kind      : login 로그인 실패 · reauth 비밀번호 재확인 실패 · signup 가입 · reset 재설정 요청
-//   한도      : [같은 아이디 횟수, 같은 IP 횟수, 기간(분)]
+//   한도      : [같은 아이디 횟수, 같은 IP 횟수, 기간(분), (선택) 같은 아이디+같은 IP 횟수]
+//   로그인은 "같은 아이디를 같은 곳에서" 5번 틀리면 그곳만 막는다. 남이 일부러 틀려서 본인을 못 들어오게 하는 일을 막기 위해,
+//   아이디 하나에 대한 전체 한도는 훨씬 넉넉하다(25번).
 
 const AU_LIMITS = [
-    'login' => [5, 30, 15],
+    'login' => [25, 30, 15, 5],
     'reauth' => [5, 30, 15],
     'signup' => [0, 5, 60],
     'reset' => [3, 10, 60],
@@ -16,7 +18,12 @@ const AU_LIMITS = [
 function throttled(string $kind, string $loginId = ''): bool
 {
     [$perId, $perIp, $minutes] = AU_LIMITS[$kind];
+    $perIdIp = AU_LIMITS[$kind][3] ?? 0;
     $since = "created_at > (NOW() - INTERVAL $minutes MINUTE)";
+    if ($perIdIp > 0 && $loginId !== '') {
+        $n = (int)val('SELECT COUNT(*) FROM ' . t('attempts') . " WHERE kind = ? AND login_id = ? AND ip = ? AND $since", [$kind, mb_strtolower($loginId), client_ip()]);
+        if ($n >= $perIdIp) return true;
+    }
     if ($perId > 0 && $loginId !== '') {
         $n = (int)val('SELECT COUNT(*) FROM ' . t('attempts') . " WHERE kind = ? AND login_id = ? AND $since", [$kind, mb_strtolower($loginId)]);
         if ($n >= $perId) return true;

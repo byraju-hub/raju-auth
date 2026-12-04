@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // raju-auth 공통 시작 파일. 모든 화면 요청이 index.php 를 거쳐 여기로 온다.
 
-const AU_VERSION = '0.6.2';
+const AU_VERSION = '0.7.0';
 define('AU_ROOT', dirname(__DIR__));   // 설치 폴더 (예: 사이트의 /auth)
 define('AU_DATA', AU_ROOT . '/data');  // 설정·로그. 웹에서 직접 열리지 않는다.
 
@@ -39,6 +39,9 @@ function au_config(): ?array
 function au_log(string $level, string $message): void
 {
     $line = date('Y-m-d H:i:s') . " [$level] " . str_replace(["\r", "\n"], ' ', $message) . "\n";
+    $f = AU_DATA . '/app.log';
+    // 기록이 계속 커지지 않게, 1MB 가 넘으면 이전 기록 하나만 남기고 새로 시작한다
+    if (@filesize($f) > 1048576) @rename($f, $f . '.1');
     @file_put_contents(AU_DATA . '/app.log', $line, FILE_APPEND | LOCK_EX);
 }
 

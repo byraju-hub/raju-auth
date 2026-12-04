@@ -5,6 +5,8 @@ declare(strict_types=1);
 // level2_hours, level2_idle_minutes 는 각 프로그램의 연결 파일도 읽는다(같은 이름으로).
 
 const AU_SETTING_DEFAULTS = [
+    'site_url' => '',               // 메일 링크에 쓰는 사이트 주소 (예: https://example.com). 비우면 처음 관리 화면을 연 주소로 채운다
+    'stats_script' => '',           // 방문 기록 스크립트 주소 (선택, 이 사이트 안의 .js 경로. 예: /stats/t.js)
     'site_name' => '',              // 사이트 이름(교회·회사·기관 이름 등). 로그인 화면 맨 위에 보인다.
     'font' => '',                   // 글꼴 (AU_FONTS 의 key). 비우면 기기 글꼴
     'site_kind' => 'church',        // personal 개인 · church 교회 · company 회사 · organization 기관 · other 기타 ("본인 전용" 프로그램은 개인 사이트에서만)
@@ -51,6 +53,28 @@ const SITE_KIND_ICONS = ['personal' => 'user-round', 'church' => 'church', 'comp
 function site_member_word(): string
 {
     return setting('site_kind') === 'church' ? '교인' : '구성원';
+}
+
+/** 메일 링크에 쓸 사이트 주소로 올바른 값인가 (https 주소만. 내 컴퓨터 시험용 localhost 는 http 도 허용) */
+function valid_site_url(string $u): bool
+{
+    return (bool)preg_match('#^(https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:\d{1,5})?|http://(localhost|127\.0\.0\.1)(:\d{1,5})?)$#i', $u);
+}
+
+/** 방문 기록 스크립트로 쓸 수 있는 주소인가 (이 사이트 안의 .js 경로만) */
+function valid_stats_script(string $s): bool
+{
+    return $s === '' || (RajuAuthClient::isSafePath($s) && !str_contains($s, '?') && !str_contains($s, '#') && str_ends_with($s, '.js'));
+}
+
+function stats_script(): string
+{
+    try {
+        $s = au_config() ? (string)setting('stats_script') : '';
+    } catch (Throwable) {
+        return '';
+    }
+    return valid_stats_script($s) ? $s : '';
 }
 
 function is_personal_site(): bool

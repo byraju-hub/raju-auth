@@ -85,7 +85,7 @@ if ($sess) {
     if ($app) {
         $access = app_access($sess, $app);
         if (!$access['allowed']) {
-            $msg = RajuAuthClient::denyMessage($access['reason'], (string)$app['name']);
+            $msg = RajuAuthClient::denyMessage($access['reason'], (string)$app['name'], site_member_word());
             $extra = '';
             if ($access['reason'] === 'no_grant' && $sess['member_status'] === 'verified') {
                 $extra = post_button(url('/'), $app['name'] . ' 사용 신청', ['act' => 'request_grant', 'app' => $app['code']], 'btn primary', '', 'send');
@@ -125,6 +125,6 @@ render('로그인', ($app ? app_icon($app['code'], 'lg') : '') . '<h1>로그인<
     . '<form method="post" action="' . h($self) . '">' . csrf_field() . '<input type="hidden" name="act" value="login">'
     . field('아이디', 'login_id', in_post('login_id', 50) ?: ($demoHint !== '' ? DEMO_LOGIN : ''), 'text', ['autocomplete' => 'username', 'required' => true, 'autofocus' => true, 'autocapitalize' => 'none', 'spellcheck' => 'false'])
     . field('비밀번호', 'password', '', 'password', ['autocomplete' => 'current-password', 'required' => true])
-    . checkbox('로그인 유지 (' . (int)setting('remember_days') . '일)', 'remember', !empty($_POST['remember']), '공용 컴퓨터에서는 고르지 마세요. 교적·재정 같은 업무 프로그램은 들어갈 때 비밀번호를 다시 묻습니다.')
+    . checkbox('로그인 유지 (' . (int)setting('remember_days') . '일)', 'remember', !empty($_POST['remember']), '공용 컴퓨터에서는 고르지 마세요. 업무 프로그램은 들어갈 때 비밀번호를 다시 묻습니다.')
     . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('log-in') . '로그인</button></div></form>'
     . '<div class="links">' . $signup . $forgot . '</div>');

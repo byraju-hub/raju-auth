@@ -62,7 +62,7 @@ const FLASH = [
     'saved' => ['ok', '저장했습니다.'],
     'password_changed' => ['ok', '비밀번호를 바꿨습니다. 다른 기기의 로그인은 모두 끝났습니다.'],
     'others_out' => ['ok', '다른 기기의 로그인을 모두 끝냈습니다.'],
-    'member_requested' => ['ok', '교인 확인을 요청했습니다. 담당자가 확인하면 업무 프로그램 사용을 신청할 수 있습니다.'],
+    'member_requested' => ['ok', '확인을 요청했습니다. 담당자가 확인하면 업무 프로그램 사용을 신청할 수 있습니다.'],
     'grant_requested' => ['ok', '사용을 신청했습니다. 담당자가 확인하면 첫 화면에 나타납니다.'],
     'welcome' => ['ok', '가입을 마쳤습니다. 바로 쓸 수 있는 프로그램이 아래에 있습니다.'],
     'email_sent' => ['ok', '확인 메일을 보냈습니다. 메일의 링크를 30분 안에 눌러 주세요.'],
@@ -176,14 +176,17 @@ function page_shell(string $title, string $body, string $size): never
     $css = au_base() . '/assets/auth.css?v=' . AU_VERSION;
     $js = au_base() . '/assets/auth.js?v=' . AU_VERSION;
     $font = '';
+    $kindIcon = 'church';
     try {
         $font = au_config() ? site_font() : '';
+        $kindIcon = au_config() ? (SITE_KIND_ICONS[(string)setting('site_kind')] ?? 'church') : 'church';
     } catch (Throwable) {
     }
+    $stats = stats_script();
     echo '<!doctype html><html lang="ko"' . ($font !== '' ? ' data-font="' . h($font) . '"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">'
         . '<meta name="robots" content="noindex"><meta name="theme-color" content="#2f4a8a"><title>' . h($title) . ($site !== '' ? ' · ' . h($site) : '') . '</title>'
-        . font_head() . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script><script src="/stats/t.js" defer></script></head>'
-        . '<body class="' . $size . ($acc ? ' signed' : ' guest') . '"><header class="bar"><div class="bar-in"><a class="home" href="' . h(url('/')) . '"><span class="mark">' . icon(SITE_KIND_ICONS[(string)(au_config() ? setting('site_kind') : 'church')] ?? 'church') . '</span>'
+        . font_head() . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script>' . ($stats !== '' ? '<script src="' . h($stats) . '" defer></script>' : '') . '</head>'
+        . '<body class="' . $size . ($acc ? ' signed' : ' guest') . '"><header class="bar"><div class="bar-in"><a class="home" href="' . h(url('/')) . '"><span class="mark">' . icon($kindIcon) . '</span>'
         . '<span class="names"><span class="site">' . h($site !== '' ? $site : 'raju-auth') . '</span><span class="sub">통합 로그인</span></span></a>' . $nav . '</div></header>'
         . '<div class="wrap">' . $body . '</div></body></html>';
     exit;

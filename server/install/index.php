@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // 설치 화면. 브라우저에서 /auth/install/ 을 열고 DB 정보, 사이트 종류와 이름, 첫 최고관리자를 입력하면 끝난다.
-// 설치가 끝나면 data/config.php 가 생기고, 그 뒤로 이 화면은 새 버전의 데이터베이스 변경만 적용한다.
+// 설치 전에는 서버의 data/install-code.txt 에 적힌 확인 코드를 입력해야 시작할 수 있다(서버 파일을 만질 수 있는 사람만 설치하도록).
+// 설치가 끝나면 data/config.php 가 생기고, 그 뒤로 이 화면은 아무것도 바꾸지 않는다. 새 버전의 구조 변경은 로그인한 최고관리자가 /update 에서 적용한다.
 
 require dirname(__DIR__) . '/lib/bootstrap.php';
 
@@ -35,17 +36,22 @@ function install_page(string $title, string $content, int $step = 0): never
     exit;
 }
 
-// ===== 이미 설치된 경우: 새 버전의 데이터베이스 변경만 적용한다 (몇 번 열어도 결과가 같다) =====
+// ===== 이미 설치된 경우: 아무것도 바꾸지 않는다 =====
 if (is_file(AU_DATA . '/config.php')) {
-    $cfg = require AU_DATA . '/config.php';
-    $msg = '';
-    try {
-        $n = run_migrations(au_connect($cfg['db']), $cfg['prefix'], AU_ROOT . '/migrations');
-        if ($n) $msg = notice('ok', '데이터베이스를 새 버전으로 바꿨습니다. (변경 ' . $n . '건)');
-    } catch (Throwable $e) {
-        $msg = notice('err', '데이터베이스를 새 버전으로 바꾸지 못했습니다. (' . h(preg_replace('/\s+/', ' ', mb_substr($e->getMessage(), 0, 160))) . ')');
+    install_page('이미 설치됨', '<h1>이미 설치되어 있습니다</h1><p class="sub">다시 설치하려면 서버의 <b>data/config.php</b> 를 지운 뒤 이 화면을 다시 여세요. (데이터베이스의 자료는 지워지지 않습니다.) 새 버전 파일을 올렸다면 최고관리자로 로그인해 「새 버전 마무리」를 열어 주세요.</p><p><a class="btn primary" href="' . h($base) . '/">' . icon('log-in') . '로그인 화면으로</a></p>');
+}
+
+/** 설치 확인 코드 파일. 없으면 만든다. (웹에서는 읽을 수 없는 data 폴더 안) */
+function install_code(): string
+{
+    $f = AU_DATA . '/install-code.txt';
+    $c = is_file($f) ? trim((string)@file_get_contents($f)) : '';
+    if (!preg_match('/^[a-f0-9]{12}$/', $c)) {
+        $c = bin2hex(random_bytes(6));
+        if (@file_put_contents($f, $c . "
+", LOCK_EX) === false) return '';
     }
-    install_page('이미 설치됨', $msg . '<h1>이미 설치되어 있습니다</h1><p class="sub">raju-auth ' . h(AU_VERSION) . ' · 연결 규칙 ' . RajuAuthClient::CONTRACT . '. 다시 설치하려면 서버의 <b>data/config.php</b> 를 지운 뒤 이 화면을 다시 여세요. (데이터베이스의 자료는 지워지지 않습니다.)</p><p><a class="btn primary" href="' . h($base) . '/">' . icon('log-in') . '로그인 화면으로</a></p>');
+    return $c;
 }
 
 $S = &$_SESSION['inst'];
@@ -79,7 +85,10 @@ if (is_post()) {
         if ($act === 'back') {
             $S['step'] = max(1, (int)$S['step'] - 1);
         } elseif ($act === 'check') {
+            $code = install_code();
             if (array_filter(checks(), fn($c) => $c[3] && !$c[2])) $error = '필수 항목을 먼저 해결해 주세요.';
+            elseif ($code === '') $error = '설치 확인 코드 파일(data/install-code.txt)을 만들지 못했습니다. data 폴더의 쓰기 권한을 확인해 주세요.';
+            elseif (!hash_equals($code, trim((string)($_POST['code'] ?? '')))) $error = '설치 확인 코드가 맞지 않습니다. 서버의 data/install-code.txt 에 적힌 글자를 그대로 적어 주세요.';
             else $S['step'] = 2;
         } elseif ($act === 'db') {
             $d = ['host' => trim((string)($_POST['host'] ?? '')), 'name' => trim((string)($_POST['name'] ?? '')), 'user' => trim((string)($_POST['user'] ?? '')), 'pass' => (string)($_POST['pass'] ?? '')];
@@ -115,6 +124,7 @@ if (is_post()) {
             elseif (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@\-]{2,49}$/', $f['login'])) $error = '아이디는 영문, 숫자, - _ . @ 로 3자 이상 만들어 주세요.';
             elseif ($f['aname'] === '' || mb_strlen($f['aname']) > 50) $error = '이름을 입력해 주세요.';
             elseif (mb_strlen($pw) < 8) $error = '비밀번호는 8자 이상으로 만들어 주세요.';
+            elseif (strlen($pw) > 72) $error = '비밀번호가 너무 깁니다. 영문·숫자는 72자, 한글은 24자까지 쓸 수 있습니다.';
             elseif ($pw !== (string)($_POST['pw2'] ?? '')) $error = '비밀번호가 서로 일치하지 않습니다.';
             if ($error === '' && (empty($S['db']) || empty($S['prefix']))) $error = '앞 단계 입력이 사라졌습니다. 처음부터 다시 진행해 주세요.';
             if ($error === '') {
@@ -130,6 +140,9 @@ if (is_post()) {
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_name', ?)")->execute([json_encode($f['site'], JSON_UNESCAPED_UNICODE)]);
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_kind', ?)")->execute([json_encode($f['kind'])]);
                     $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('cm_prefix', ?)")->execute([json_encode('cm_')]);
+                    // 메일 링크에 쓸 사이트 주소 (https 로 연 설치 화면의 주소)
+                    $origin = current_origin();
+                    if (str_starts_with($origin, 'https://')) $pdo->prepare("INSERT INTO `{$p}settings` (k, v) VALUES ('site_url', ?)")->execute([json_encode($origin)]);
                     if ($import) {
                         // 교적 계정을 비밀번호 해시째 가져온다. 교적 최고관리자가 raju-auth 최고관리자가 된다.
                         $n = cm_import_users($pdo, $p, 'cm_');
@@ -149,6 +162,7 @@ if (is_post()) {
                         throw new RuntimeException('data/config.php 를 만들지 못했습니다. data 폴더의 쓰기 권한을 확인해 주세요.');
                     }
                     @chmod(AU_DATA . '/config.php', 0600);
+                    @unlink(AU_DATA . '/install-code.txt');
                     $S['step'] = 4;
                 } catch (Throwable $e) {
                     // 이번 시도에서 만든 표만 정리해서 처음부터 다시 할 수 있게 한다.
@@ -174,6 +188,7 @@ $step = (int)$S['step'];
 $err = $error !== '' ? notice('err', $error) : '';
 
 if ($step === 1) {
+    install_code(); // 확인 코드 파일을 미리 만들어 둔다
     $rows = '';
     $blocked = false;
     foreach (checks() as [$label, $value, $okk, $must]) {
@@ -181,7 +196,9 @@ if ($step === 1) {
         $rows .= '<tr><td>' . h($label) . '</td><td class="' . ($okk ? 'good' : ($must ? 'bad' : 'warn')) . '">' . h((string)$value) . '</td></tr>';
     }
     install_page('환경 점검', $err . '<h1>환경을 점검합니다</h1><p class="sub">이 서버에서 raju-auth 가 동작할 수 있는지 확인합니다.</p><table class="tbl">' . $rows . '</table>'
-        . '<form method="post">' . $icsrf() . '<input type="hidden" name="act" value="check"><div class="actions"><button class="btn primary" type="submit"' . ($blocked ? ' disabled' : '') . '>다음: 데이터베이스' . icon('chevron-right') . '</button></div></form>', 1);
+        . '<form method="post" autocomplete="off">' . $icsrf() . '<input type="hidden" name="act" value="check">'
+        . ($blocked ? '' : field('설치 확인 코드', 'code', '', 'text', ['autocomplete' => 'off', 'spellcheck' => 'false', 'autocapitalize' => 'none'], '아무나 설치하지 못하게, 서버의 <b>data/install-code.txt</b> 파일(FTP 로 열기)에 적힌 12글자를 적어 주세요. 이 화면을 열면 파일이 만들어집니다.'))
+        . '<div class="actions"><button class="btn primary" type="submit"' . ($blocked ? ' disabled' : '') . '>다음: 데이터베이스' . icon('chevron-right') . '</button></div></form>', 1);
 }
 
 if ($step === 2) {

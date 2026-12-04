@@ -103,7 +103,7 @@ final class Browser
         $this->jar = tempnam(sys_get_temp_dir(), 'aujar');
     }
     /** @return array{status: int, location: string, body: string} */
-    public function req(string $method, string $url, ?array $post = null): array
+    public function req(string $method, string $url, ?array $post = null, array $headers = []): array
     {
         global $BASE;
         $ch = curl_init(str_starts_with($url, 'http') ? $url : $BASE . $url);
@@ -112,6 +112,7 @@ final class Browser
             CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 20,
         ]);
         if ($post !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+        if ($headers) curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         $res = (string)curl_exec($ch);
         $hs = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -168,13 +169,20 @@ section('1. 설치');
 $inst = new Browser('installer');
 $r = $inst->get('/auth/');
 ok($r['status'] === 303 && str_ends_with($r['location'], '/auth/install/'), '설치 전에는 설치 화면으로 보냄', $r['location']);
-$inst->submit('/auth/install/', '/auth/install/', ['act' => 'check']);
+$inst->get('/auth/install/'); // 이 화면이 설치 확인 코드 파일을 만든다
+$codeFile = $WWW . '/auth/data/install-code.txt';
+ok(is_file($codeFile) && preg_match('/^[a-f0-9]{12}$/', trim((string)file_get_contents($codeFile))) === 1, '설치 화면이 확인 코드 파일을 만듦');
+$inst->submit('/auth/install/', '/auth/install/', ['act' => 'check', 'code' => 'wrong-code']);
+$r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => $db['host'] . ':' . $db['port'], 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
+ok(!str_contains($inst->get('/auth/install/')['body'], '<h1>사이트와 최고관리자') && !str_contains($inst->get('/auth/install/')['body'], '<h1>데이터베이스를 연결'), '확인 코드가 틀리면 다음 단계로 못 감');
+$inst->submit('/auth/install/', '/auth/install/', ['act' => 'check', 'code' => trim((string)file_get_contents($codeFile))]);
 $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'db', 'host' => $db['host'] . ':' . $db['port'], 'name' => $DBNAME, 'user' => $db['user'], 'pass' => $db['pass'], 'prefix' => 'au_']);
 ok(str_contains($inst->get('/auth/install/')['body'], '<h1>사이트와 최고관리자'), 'DB 연결 단계 통과', preg_match('/notice err[^>]*>(.*?)<\/div>/s', $r['body'], $mm) ? $mm[1] : $r['body']);
 ok(str_contains($inst->get('/auth/install/')['body'], '교적 계정 4개(최고관리자 1명)'), '설치 화면이 같은 DB 의 교적을 찾음 (체험 계정 빼고 4개)');
 $r = $inst->submit('/auth/install/', '/auth/install/', ['act' => 'install', 'mode' => 'import', 'kind' => 'church', 'site' => '시험교회', 'aname' => '', 'login' => '', 'pw' => '', 'pw2' => '']);
 ok(str_contains($r['body'], '설치가 끝났습니다'), '교적 계정으로 시작해서 설치 완료', $r['body']);
 ok(is_file($WWW . '/auth/data/config.php'), 'data/config.php 생김');
+ok(!is_file($codeFile), '설치가 끝나면 확인 코드 파일을 지움');
 ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'site_kind'")->fetchColumn() === '"church"' && pdo()->query("SELECT v FROM au_settings WHERE k = 'site_name'")->fetchColumn() === json_encode('시험교회', JSON_UNESCAPED_UNICODE), '설치 때 고른 사이트 종류와 이름이 저장됨');
 ok(str_contains($inst->get('/auth/install/')['body'], '이미 설치되어'), '설치 화면을 다시 열면 "이미 설치됨"');
 ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'contract_version'")->fetchColumn() === 6, '연결 규칙 버전 6 기록');
@@ -519,6 +527,158 @@ $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('churc
 ok(pdo()->query("SELECT v FROM au_settings WHERE k = 'font'")->fetchColumn() === '"noto-sans-kr"', '목록에 없는 글꼴 값은 무시됨');
 $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['font' => '']);
 ok(!str_contains($g->get('/auth/login')['head'], 'fonts.googleapis.com'), '기기 기본 글꼴로 되돌림');
+
+section('10-1d. 점검 보완 (0.7.0)');
+pdo()->exec("UPDATE au_sessions SET reauth_at = NOW(), l2_active_at = NOW() WHERE account_id IN ($Aid, $Uid)");
+$Oid = accountId('office');
+$kimWasManager = (int)pdo()->query("SELECT is_account_manager FROM au_accounts WHERE id = $Uid")->fetchColumn();
+
+// 사이트 주소: 메일 링크는 저장한 주소만 쓴다
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['site_url' => 'http://evil.example']);
+ok(str_contains($r['body'], 'https:// 로 시작하는 주소') , '사이트 주소는 https 주소만 받음');
+$setv = fn(string $k) => json_decode((string)pdo()->query("SELECT v FROM au_settings WHERE k = '$k'")->fetchColumn(), true);
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['site_url' => 'https://auth.example.org/']);
+ok($setv('site_url') === 'https://auth.example.org', '사이트 주소를 저장함 (끝 슬래시 뺌)', $r['body']);
+pdo()->exec("UPDATE au_accounts SET email = 'kim@example.org', verified_email = 'kim@example.org' WHERE id = $Uid");
+pdo()->exec("INSERT INTO au_settings (k, v) VALUES ('mail_driver', '\"mail\"'), ('mail_from', '\"no-reply@example.org\"') ON DUPLICATE KEY UPDATE v = VALUES(v)");
+pdo()->exec("DELETE FROM au_email_tokens");
+pdo()->exec("DELETE FROM au_attempts");
+$secretKey = (require $WWW . '/auth/data/config.php')['secret'];
+// 보내는 사이트 주소(Host)를 바꿔 요청한다. curl 은 Host 머리글을 바꾸면 쿠키를 보내지 않으므로 쿠키 머리글을 직접 붙인다.
+$cookieHeader = function (Browser $b): string {
+    $jar = (new ReflectionProperty(Browser::class, 'jar'))->getValue($b);
+    $out = [];
+    foreach (file($jar, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+        $line = preg_replace('/^#HttpOnly_/', '', $line);
+        if ($line === '' || $line[0] === '#') continue;
+        $f = explode("	", $line);
+        if (count($f) >= 7) $out[] = $f[5] . '=' . $f[6];
+    }
+    return 'Cookie: ' . implode('; ', $out);
+};
+$fh = new Browser('forgot-host');
+$ck = bin2hex(random_bytes(32));
+$csrf = hash_hmac('sha256', 'csrf|' . $ck, $secretKey);
+$hostHdr = fn(string $host) => ['Host: ' . $host, 'X-Forwarded-Proto: https', 'Cookie: au_csrf=' . $ck];
+$r = $fh->req('POST', '/auth/forgot', ['email' => 'kim@example.org', 'csrf' => $csrf], $hostHdr('evil.example'));
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_email_tokens WHERE kind = 'reset' AND account_id = $Uid")->fetchColumn() === 1, '저장한 주소가 있으면 재설정 메일을 만든다 (링크는 저장한 주소)', $r['status'] . ' ' . substr(strip_tags($r['body']), 0, 300));
+pdo()->exec("DELETE FROM au_settings WHERE k = 'site_url'");
+pdo()->exec("DELETE FROM au_email_tokens");
+pdo()->exec("DELETE FROM au_attempts");
+$fh->req('POST', '/auth/forgot', ['email' => 'kim@example.org', 'csrf' => $csrf], $hostHdr('evil.example'));
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_email_tokens WHERE account_id = $Uid")->fetchColumn() === 0, '저장한 주소가 없으면 요청에 실려 온 주소를 믿지 않고 메일을 만들지 않음');
+// 로그 정리: 1MB 가 넘으면 하나만 남기고 새로 시작
+$logFile = $WWW . '/auth/data/app.log';
+file_put_contents($logFile, str_repeat("x\n", 600000));
+pdo()->exec("DELETE FROM au_attempts");
+$fh->req('POST', '/auth/forgot', ['email' => 'kim@example.org', 'csrf' => $csrf], ['Host: 127.0.0.1:' . $PORT, 'Cookie: au_csrf=' . $ck]);
+clearstatcache();
+ok(is_file($logFile . '.1') && (!is_file($logFile) || filesize($logFile) < 100000), 'app.log 가 1MB 가 넘으면 이전 기록 하나만 남기고 새로 시작');
+@unlink($logFile . '.1');
+@unlink($logFile);
+pdo()->exec("DELETE FROM au_settings WHERE k IN ('mail_driver', 'mail_from')");
+pdo()->exec("UPDATE au_accounts SET email = '', verified_email = NULL WHERE id = $Uid");
+pdo()->exec("DELETE FROM au_email_tokens");
+// 관리 화면을 열면 https 로 열었을 때만 주소를 기억한다 (http 로 연 시험에서는 비어 있어야 함)
+$A->get('/auth/admin/accounts');
+ok(pdo()->query("SELECT COUNT(*) FROM au_settings WHERE k = 'site_url'")->fetchColumn() == 0, 'http 로 연 화면의 주소는 기억하지 않음');
+$A->req('GET', '/auth/admin/accounts', null, ['Host: auth.example.net', 'X-Forwarded-Proto: https', $cookieHeader($A)]);
+ok($setv('site_url') === 'https://auth.example.net', '최고관리자가 https 로 처음 연 관리 화면의 주소를 기억함');
+pdo()->exec("DELETE FROM au_settings WHERE k = 'site_url'");
+
+// 방문 기록 스크립트: 설정에서 켠 경우에만 불러오고, 그때만 같은 사이트로 보낼 수 있게 허용
+$g = new Browser('stats-guest');
+$r = $g->get('/auth/login');
+ok(!str_contains($r['body'], '/stats/') && !str_contains($r['head'], 'connect-src'), '기본은 방문 기록 스크립트를 부르지 않고 연결 허용도 없음');
+$r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['stats_script' => 'https://evil.example/t.js']);
+ok(str_contains($r['body'], '.js 경로만'), '방문 기록 스크립트는 이 사이트 안의 .js 경로만 받음');
+$A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church') + ['stats_script' => '/stats/t.js']);
+$r = $g->get('/auth/login');
+ok(str_contains($r['body'], '<script src="/stats/t.js" defer>') && str_contains($r['head'], "connect-src 'self'"), '설정하면 불러오고 같은 사이트로 보내기를 허용');
+$A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
+
+// 임시 비밀번호: 프로그램 책임자는 최고관리자만
+pdo()->exec("UPDATE au_accounts SET is_account_manager = 1 WHERE id = $Uid");
+pdo()->exec("INSERT INTO au_grants (account_id, app_code, status, is_manager) VALUES ($Oid, 'open1', 'active', 1) ON DUPLICATE KEY UPDATE status = 'active', is_manager = 1");
+$r = $U->submit("/auth/admin/account?id=$Oid", "/auth/admin/account?id=$Oid", ['act' => 'temp_password']);
+ok(str_contains($r['body'], '최고관리자만 발급') && (int)pdo()->query("SELECT must_change_password FROM au_accounts WHERE id = $Oid")->fetchColumn() === 0, '계정 담당은 프로그램 책임자의 임시 비밀번호를 발급할 수 없음');
+pdo()->exec("UPDATE au_grants SET is_manager = 0 WHERE account_id = $Oid AND app_code = 'open1'");
+$r = $U->submit("/auth/admin/account?id=$Oid", "/auth/admin/account?id=$Oid", ['act' => 'temp_password']);
+ok((int)pdo()->query("SELECT must_change_password FROM au_accounts WHERE id = $Oid")->fetchColumn() === 1, '책임자가 아닌 계정에는 계정 담당도 발급할 수 있음', $r['body']);
+pdo()->exec("UPDATE au_accounts SET must_change_password = 0, password_hash = " . pdo()->quote(password_hash('office-pass-1', PASSWORD_DEFAULT)) . " WHERE id = $Oid");
+pdo()->exec("DELETE FROM au_grants WHERE account_id = $Oid AND app_code = 'open1'");
+pdo()->exec("UPDATE au_accounts SET is_account_manager = $kimWasManager WHERE id = $Uid");
+
+// 로그인 잠금: 남이 일부러 틀려서 본인을 막지 못한다 (같은 아이디를 같은 곳에서 5번, 아이디 전체로는 25번)
+pdo()->exec("DELETE FROM au_attempts");
+for ($i = 0; $i < 24; $i++) pdo()->exec("INSERT INTO au_attempts (kind, login_id, ip) VALUES ('login', 'office', '9.9.9.9')");
+$L = new Browser('lock-owner');
+$r = $L->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'office', 'password' => 'office-pass-1']);
+ok($r['status'] === 303 && !str_contains($r['body'], '여러 번'), '다른 곳에서 24번 틀려도 본인은 로그인할 수 있음', $r['body']);
+for ($i = 0; $i < 25; $i++) pdo()->exec("INSERT INTO au_attempts (kind, login_id, ip) VALUES ('login', 'office', '9.9.9.9')");
+$L2 = new Browser('lock-owner2');
+$r = $L2->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'office', 'password' => 'office-pass-1']);
+ok(str_contains($r['body'], '여러 번 실패'), '여러 곳에서 25번 넘게 틀리면 아이디 전체를 잠시 막음');
+pdo()->exec("DELETE FROM au_attempts");
+
+// 비밀번호 길이: bcrypt 는 72바이트 뒤를 무시하므로 더 긴 새 비밀번호는 받지 않는다
+$long = str_repeat('a', 73);
+$r = (new Browser('long-pw'))->submit('/auth/signup', '/auth/signup', ['login_id' => 'longpw', 'name' => '긴암호', 'password' => $long, 'password2' => $long]);
+ok(str_contains($r['body'], '너무 깁니다') && (int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'longpw'")->fetchColumn() === 0, '72바이트를 넘는 새 비밀번호는 받지 않음');
+$h24 = str_repeat('가', 24);
+$r = (new Browser('long-pw2'))->submit('/auth/signup', '/auth/signup', ['login_id' => 'ko24', 'name' => '한글암호', 'password' => $h24, 'password2' => $h24]);
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'ko24'")->fetchColumn() === 1, '한글 24자(72바이트)는 받음', $r['body']);
+pdo()->exec("DELETE FROM au_accounts WHERE login_id = 'ko24'");
+
+// 사이트 종류별 문구: 교회가 아니면 '교인' 대신 '구성원'
+$A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('company'));
+$r = $A->get("/auth/admin/account?id=$Uid");
+ok(str_contains($r['body'], '구성원 확인') && !str_contains($r['body'], '교인 확인'), '회사 사이트의 계정 화면에는 "구성원 확인"');
+$r = $A->get('/auth/admin/settings');
+ok(str_contains($r['body'], 'type="checkbox" name="demo_confirm"') && !str_contains($r['body'], 'type="hidden" name="demo_confirm"'), '개인이 아닌 사이트의 체험 계정 켜기는 확인 칸을 직접 골라야 함');
+$A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
+$r = $A->get("/auth/admin/account?id=$Uid");
+ok(str_contains($r['body'], '교인 확인'), '교회 사이트의 계정 화면에는 "교인 확인"');
+
+// 한 교인은 한 계정에만: DB 에서도 막는다
+try {
+    pdo()->exec("UPDATE au_accounts SET person_id = '$P1' WHERE id = $Uid");
+    pdo()->exec("UPDATE au_accounts SET person_id = '$P1' WHERE id = $Oid");
+    $dupe = false;
+} catch (PDOException $e) {
+    $dupe = $e->getCode() === '23000';
+}
+ok($dupe, '같은 교인을 두 계정에 연결하면 DB 가 거절함');
+pdo()->exec("UPDATE au_accounts SET person_id = NULL WHERE id = $Uid");
+pdo()->exec("UPDATE au_accounts SET person_id = '$P2' WHERE id = $Oid");
+
+// 새 버전 마무리: 구조가 옛것이면 로그인과 /update 만 열리고, 최고관리자가 적용한다. 설치 화면은 아무것도 바꾸지 않는다.
+pdo()->exec("ALTER TABLE au_accounts DROP INDEX uniq_person");
+pdo()->exec("UPDATE au_accounts SET person_id = '$P1' WHERE id IN ($Uid, $Aid)");
+pdo()->exec("UPDATE au_meta SET v = '4' WHERE k = 'schema_version'");
+$r = $g->get('/auth/');
+ok($r['status'] === 503 && str_contains($r['body'], '새 버전 마무리'), '구조가 옛것이면 첫 화면은 "새 버전 마무리" 안내');
+ok($g->get('/auth/login')['status'] === 200, '그래도 로그인 화면은 열림');
+$r = $g->get('/auth/install/');
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'schema_version'")->fetchColumn() === 4 && str_contains($r['body'], '이미 설치되어'), '설치 화면을 열어도 구조는 바뀌지 않음');
+ok($g->get('/auth/update')['status'] === 303, '로그인하지 않으면 /update 는 로그인으로 보냄');
+ok(str_contains($U->get('/auth/update')['body'], '최고관리자만'), '최고관리자가 아니면 /update 를 열 수 없음');
+$r = $A->get('/auth/update');
+ok($r['status'] === 200 && str_contains($r['body'], '새 버전 적용'), '최고관리자는 /update 에서 적용 단추를 봄', substr(strip_tags($r['body']), 0, 200));
+$r = $A->submit('/auth/update', '/auth/update', []);
+ok((int)pdo()->query("SELECT v FROM au_meta WHERE k = 'schema_version'")->fetchColumn() === 5, '적용하면 구조 번호가 올라감', $r['body']);
+ok((int)pdo()->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'au_accounts' AND INDEX_NAME = 'uniq_person'")->fetchColumn() > 0, '교인 연결 유일 키가 생김');
+$older = min($Aid, $Uid);
+$newer = max($Aid, $Uid);
+ok(pdo()->query("SELECT person_id FROM au_accounts WHERE id = $older")->fetchColumn() === $P1 && pdo()->query("SELECT person_id FROM au_accounts WHERE id = $newer")->fetchColumn() === null, '겹쳐 있던 연결은 먼저 만든 계정만 남기고 풀림');
+ok((int)pdo()->query("SELECT COUNT(*) FROM au_audit_log WHERE action = 'person_link' AND detail = '중복 연결 해제'")->fetchColumn() === 1, '풀린 연결은 기록에 남음');
+ok($g->get('/auth/')['status'] !== 503, '적용한 뒤에는 다시 열림');
+ok(str_contains($A->get('/auth/update')['body'], '최신 상태'), '다시 열면 "최신 상태"');
+pdo()->exec("UPDATE au_accounts SET person_id = NULL WHERE id = $Uid");
+// 구조 변경이 없는 새 버전: 기록된 버전만 저절로 맞춘다
+pdo()->exec("UPDATE au_meta SET v = '\"0.0.1\"' WHERE k = 'version'");
+$g->get('/auth/login');
+ok(pdo()->query("SELECT v FROM au_meta WHERE k = 'version'")->fetchColumn() === '"0.7.0"', '구조 변경이 없는 새 버전은 기록된 버전만 저절로 맞춤');
 
 section('10-2. 로그인 표시');
 $W = new Browser('who');

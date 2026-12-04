@@ -9,6 +9,8 @@ if (is_demo($me)) {
     http_response_code(403);
     render('권한 없음', hero_icon('ban', 'warn') . '<h1>체험 계정은 관리 화면을 열 수 없습니다</h1><p><a class="btn" href="' . h(url('/')) . '">' . icon('house') . '첫 화면으로</a></p>');
 }
+// 메일 링크에 쓸 사이트 주소를 처음 한 번 기억해 둔다 (로그인한 최고관리자가 보는 주소만)
+if (is_super($me) && (string)setting('site_url') === '' && ($origin = current_origin()) !== '' && !str_starts_with($origin, 'http://')) set_setting('site_url', $origin);
 $myApps = managed_app_codes($me);
 if (!can_manage_accounts($me) && !$myApps) {
     http_response_code(403);

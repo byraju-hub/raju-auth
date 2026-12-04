@@ -50,7 +50,8 @@ function security_headers(): void
     $fs = font_sources();
     $style = implode(' ', array_merge(["'self'"], $fs['style']));
     $font = $fs['font'] ? 'font-src ' . implode(' ', $fs['font']) . '; ' : '';
-    header("Content-Security-Policy: default-src 'none'; style-src {$style}; {$font}script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
+    $connect = stats_script() !== '' ? "connect-src 'self'; " : ''; // 방문 기록 스크립트를 켠 경우에만 같은 사이트로 보내게 한다
+    header("Content-Security-Policy: default-src 'none'; style-src {$style}; {$font}{$connect}script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('Cache-Control: no-store');
     if (is_https()) header('Strict-Transport-Security: max-age=15552000');

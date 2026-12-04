@@ -89,9 +89,40 @@ function run_migrations_locked(PDO $pdo, string $p, string $dir): int
         $st->execute([json_encode($n)]);
         $applied++;
     }
-    // 연결 규칙 버전과 프로그램 버전. 다른 프로그램의 설치 화면이 이 값을 읽고 맞는지 확인한다.
+    au_write_meta($pdo, $p);
+    return $applied;
+}
+
+/** 연결 규칙 버전과 프로그램 버전을 적는다. 다른 프로그램의 설치 화면이 이 값을 읽고 맞는지 확인한다. (파일에서 정해지는 값이라 누가 언제 적어도 같다) */
+function au_write_meta(PDO $pdo, string $p): void
+{
     $st = $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
     $st->execute(['contract_version', json_encode(RajuAuthClient::CONTRACT)]);
     $st->execute(['version', json_encode(AU_VERSION)]);
-    return $applied;
+}
+
+/** 저장된 구조 번호와 버전을 한 번에 읽는다. @return array{schema: int, version: string, contract: int} */
+function au_state(PDO $pdo, string $p): array
+{
+    $m = [];
+    try {
+        foreach ($pdo->query("SELECT k, v FROM `{$p}meta` WHERE k IN ('schema_version','version','contract_version')")->fetchAll() as $r) $m[$r['k']] = json_decode((string)$r['v'], true);
+    } catch (PDOException) {
+    }
+    return ['schema' => (int)($m['schema_version'] ?? 0), 'version' => (string)($m['version'] ?? ''), 'contract' => (int)($m['contract_version'] ?? 0)];
+}
+
+/** 표에 그 이름의 열이 있는가 (여러 번 실행해도 되는 마이그레이션을 쓰기 위한 도우미) */
+function au_column_exists(PDO $pdo, string $table, string $column): bool
+{
+    $st = $pdo->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $st->execute([$table, $column]);
+    return (bool)$st->fetchColumn();
+}
+
+function au_index_exists(PDO $pdo, string $table, string $index): bool
+{
+    $st = $pdo->prepare('SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?');
+    $st->execute([$table, $index]);
+    return (bool)$st->fetchColumn();
 }

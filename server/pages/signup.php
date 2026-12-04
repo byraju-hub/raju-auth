@@ -41,7 +41,7 @@ $emailHint = mail_enabled()
     ? '비밀번호를 잊었을 때 재설정 메일을 받는 주소입니다. 가입한 뒤 확인 메일의 링크를 눌러야 쓸 수 있습니다.'
     : '적지 않아도 됩니다. 비밀번호를 잊으면 담당자에게 임시 비밀번호를 받아야 합니다.';
 
-render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있는 프로그램이 열립니다. 교적·재정 같은 업무 프로그램은 ' . site_member_word() . ' 확인과 담당자 허가를 받은 뒤 씁니다.</p>' . $err
+render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있는 프로그램이 열립니다. 업무 프로그램은 ' . site_member_word() . ' 확인과 담당자 허가를 받은 뒤 씁니다.</p>' . $err
     . '<form method="post" action="' . h(url('/signup', $keep)) . '" autocomplete="on">' . csrf_field()
     . field('이름', 'name', $f['name'], 'text', ['autocomplete' => 'name', 'required' => true, 'maxlength' => 50])
     . field('아이디', 'login_id', $f['login_id'], 'text', ['autocomplete' => 'username', 'required' => true, 'maxlength' => 50, 'autocapitalize' => 'none', 'spellcheck' => 'false'], '로그인할 때 쓰는 이름입니다. 영문, 숫자, - _ . @ 로 3자 이상.')

@@ -60,7 +60,7 @@ $counts = [
 ];
 
 $chips = '';
-foreach (['' => '전체', 'member' => '교인 확인 요청', 'grant' => '사용 신청', 'staff' => '관리 역할', 'suspended' => '정지'] as $k => $label) {
+foreach (['' => '전체', 'member' => site_member_word() . ' 확인 요청', 'grant' => '사용 신청', 'staff' => '관리 역할', 'suspended' => '정지'] as $k => $label) {
     if ($k === 'member' && !can_manage_accounts($me)) continue;
     if ($k === 'grant' && !$myApps) continue;
     $n = $counts[$k] ?? 0;
@@ -94,5 +94,5 @@ render_app('계정 관리', '<div class="head"><div class="grow"><h1>계정</h1>
     . '<section class="card"><form class="search" method="get" action="' . h(url('/admin/accounts')) . '"><input type="hidden" name="f" value="' . h($filter) . '">'
     . '<label class="sr" for="q">검색</label><span class="control">' . icon('search') . '<input id="q" type="search" name="q" value="' . h($search) . '" placeholder="이름, 아이디, 전화, 이메일"></span><button class="btn" type="submit">찾기</button></form>'
     . '<div class="chips">' . $chips . '</div>'
-    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl rows"><thead><tr><th>이름</th><th>아이디</th><th class="opt">교인 확인</th><th>상태</th><th class="opt">가입</th><th class="opt">마지막 로그인</th></tr></thead><tbody>' . $trs . '</tbody></table></div>' : empty_state('해당하는 계정이 없습니다.', 'user-x'))
+    . ($trs !== '' ? '<div class="tbl-wrap"><table class="tbl rows"><thead><tr><th>이름</th><th>아이디</th><th class="opt">' . site_member_word() . ' 확인</th><th>상태</th><th class="opt">가입</th><th class="opt">마지막 로그인</th></tr></thead><tbody>' . $trs . '</tbody></table></div>' : empty_state('해당하는 계정이 없습니다.', 'user-x'))
     . $pages . '</section>', admin_tabs($me, 'accounts'));

@@ -38,7 +38,7 @@ function valid_password(string $pw, string $pw2, string $login = ''): ?string
 {
     $min = (int)setting('password_min');
     if (mb_strlen($pw) < $min) return "비밀번호는 {$min}자 이상으로 만들어 주세요.";
-    if (strlen($pw) > 200) return '비밀번호가 너무 깁니다.';
+    if (strlen($pw) > 72) return '비밀번호가 너무 깁니다. 영문·숫자는 72자, 한글은 24자까지 쓸 수 있습니다. (그보다 긴 부분은 확인에 쓰이지 않습니다.)';
     if ($pw !== $pw2) return '비밀번호가 서로 일치하지 않습니다.';
     if ($login !== '' && mb_strtolower($pw) === mb_strtolower($login)) return '비밀번호를 아이디와 다르게 만들어 주세요.';
     return null;

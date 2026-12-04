@@ -60,5 +60,13 @@ function audit(string $action, ?int $targetId = null, string $detail = '', ?stri
 
 function action_label(string $a): string
 {
-    return AU_ACTIONS[$a] ?? $a;
+    $l = AU_ACTIONS[$a] ?? $a;
+    // 교회가 아닌 사이트에서는 '교인' 대신 '구성원'
+    if (str_contains($l, '교인')) {
+        try {
+            $l = str_replace('교인', site_member_word(), $l);
+        } catch (Throwable) {
+        }
+    }
+    return $l;
 }

@@ -214,3 +214,5 @@ raju-auth 관리 › 프로그램에서도 내용 없는 초대 링크를 만들
 | 4 | `createInvite(..., delegated: true)`: 프로그램이 권한을 확인한 담당자가 초대 (raju-auth 0.4.0) |
 | 5 | 가입 방식 `private`(본인 전용): 사용 허가가 있는 계정만 들어가며 최고관리자·체험 계정도 예외 없음, 허가가 없으면 `reason` 은 `private_app`, 초대 링크 없음. 본인 전용 프로그램은 5 이상의 연결 파일을 씀 (raju-auth 0.5.0). 0.5.1 부터 본인 전용은 사이트 설정의 사이트 종류가 "개인"인 곳에서만 등록·선택할 수 있음 |
 | 6 | 조용한 입장: `/login?…&silent=1`, `silentUrl()`, `signedInHint()` (raju-auth 0.6.0) |
+
+`denyMessage($reason, $appName, $memberWord = '교인')` 의 세 번째 값은 사이트 종류에 따라 '교인' 또는 '구성원'으로 바뀝니다(연결 규칙 번호는 그대로). raju-auth 0.7.0 부터 설치가 끝난 뒤의 설치 화면은 데이터베이스를 바꾸지 않습니다. 새 버전의 구조 변경은 최고관리자가 `/auth/update` 에서 적용하고, 구조 변경이 없는 새 버전은 저절로 `meta.version` 이 맞춰집니다. 프로그램의 설치 화면은 `detect()` 로 `contract` 만 확인하면 됩니다.
