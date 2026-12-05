@@ -3,217 +3,685 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>raju-auth 매뉴얼 · 설치부터 사용까지</title>
-<meta name="description" content="raju-auth 통합 로그인을 설치하고 가입, 로그인, 사용 허가, 사이트 설정, 새 버전 적용까지 화면과 함께 설명합니다.">
-<meta name="theme-color" content="#2f4a8a">
+<title>매뉴얼 · raju-auth 와 raju-board 설치부터 사용까지</title>
+<meta name="description" content="통합 로그인 raju-auth 와 게시판 raju-board 의 설치, 처음 설정, 사용법, 사이트에 붙이기, 새 버전 적용, 문제 해결을 화면과 함께 한 페이지에 정리했습니다.">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600&display=swap">
 <link rel="stylesheet" href="assets/site.css">
+<style>
+  .doc { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 72px; }
+
+  /* ---------- 목차 (안쪽 스크롤 없음: 지금 묶음만 펼친다) ---------- */
+  .toc { position: sticky; top: 64px; align-self: start; padding: 44px 0 32px; font-size: 14.5px; }
+  .grp + .grp { margin-top: 14px; }
+  .toc a { display: block; text-decoration: none; color: var(--ink-2); line-height: 1.45; border-radius: 7px; transition: color 0.15s ease, background-color 0.15s ease; }
+  .toc .gh { display: flex; align-items: center; gap: 9px; padding: 6px 10px; font-weight: 600; color: var(--ink); }
+  .toc .gh i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .grp.start .gh i { background: var(--navy); }
+  .grp.auth .gh i { background: var(--green); }
+  .grp.board .gh i { background: var(--amber); }
+  .grp.help .gh i { background: var(--soft); }
+  .toc .sub { padding: 4px 10px 4px 27px; }
+  .toc.js .grp:not(.open) .sub { display: none; }
+  .toc a.on { color: var(--ink); background: var(--card); font-weight: 500; }
+  .toc .gh.on { font-weight: 600; }
+  @media (hover: hover) and (pointer: fine) { .toc a:hover { color: var(--ink); } }
+  .toc-m { display: none; }
+
+  /* ---------- 본문 ---------- */
+  article { padding: 48px 0 0; min-width: 0; max-width: 800px; }
+  .intro h1 { font-size: clamp(34px, 4.6vw, 50px); line-height: 1.22; }
+  .intro h1 span { display: block; color: var(--soft); }
+  .intro > p { margin-top: 20px; font-size: 18px; color: var(--ink-2); max-width: 38em; }
+  .jump { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 36px; }
+  .jump a { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); text-decoration: none; transition: transform 0.16s var(--ease-out), box-shadow 0.18s ease; }
+  .jump a:active { transform: scale(0.98); }
+  @media (hover: hover) and (pointer: fine) { .jump a:hover { box-shadow: 0 0 0 1px var(--line), 0 12px 26px -16px rgb(23 25 30 / 0.3); } }
+  .jump .tile { width: 38px; height: 38px; border-radius: 11px; }
+  .jump .tile svg.i { width: 19px; height: 19px; }
+  .jump b { display: block; font-size: 16px; }
+  .jump span { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+  .part { margin-top: 96px; padding: 28px 28px 26px; border-radius: var(--r-l); display: flex; gap: 18px; align-items: center; }
+  .part.start { background: var(--navy-50); }
+  .part.auth { background: var(--green-50); }
+  .part.board { background: var(--amber-50); }
+  .part.help { background: var(--card); }
+  .part .tile { width: 52px; height: 52px; border-radius: 15px; }
+  .part .tile.plain { background: var(--surface); color: var(--ink-2); }
+  .part h2 { font-size: 30px; line-height: 1.3; }
+  .part p { font-size: 15.5px; color: var(--ink-2); margin-top: 4px; }
+
+  article section { padding-top: 64px; }
+  article h2.s { font-size: 27px; line-height: 1.35; display: flex; align-items: center; gap: 12px; }
+  article h2.s .tag { font-family: var(--sans); letter-spacing: 0; font-size: 12.5px; font-weight: 500; }
+  article h3 { margin-top: 44px; font-size: 19.5px; line-height: 1.45; }
+  article h4 { margin-top: 28px; font-size: 17px; }
+  article p { margin-top: 14px; }
+  article ul, article ol { margin: 14px 0 0; padding-left: 1.3em; }
+  article li { margin: 6px 0; padding-left: 4px; }
+  article li::marker { color: var(--soft); }
+  .lead { font-size: 17.5px; color: var(--ink-2); margin-top: 18px; }
+
+  figure.shot { margin: 28px 0 0; }
+  figure.shot.narrow { max-width: 540px; }
+  figure.shot img { width: 100%; }
+  figure.shot figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .pair2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 28px; }
+  .pair2 figure.shot { margin: 0; }
+  .phones3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 28px; max-width: 620px; }
+  .phones3 .phone img { aspect-ratio: 390 / 800; object-fit: cover; object-position: top; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 15.5px; line-height: 1.6; }
+  th, td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  tr:first-child > * { border-top: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--ink); width: 9.5em; }
+  td { color: var(--ink-2); }
+  td code, th code { word-break: break-all; }
+
+  .note { display: flex; gap: 14px; margin-top: 24px; padding: 16px 18px; border-radius: var(--r-m); background: var(--navy-50); font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
+  .note svg.i { color: var(--navy); margin-top: 3px; }
+  .note.warn { background: #fbefe2; }
+  .note.warn svg.i { color: #b45f1c; }
+  .note b { color: var(--ink); }
+
+  .steps { list-style: none; counter-reset: st; padding: 0; margin: 22px 0 0; }
+  .steps > li { counter-increment: st; position: relative; padding: 0 0 26px 50px; margin: 0; }
+  .steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  .steps.auth > li::before { background: var(--green); color: #fff; box-shadow: none; }
+  .steps.board > li::before { background: var(--amber); color: #3b2800; box-shadow: none; }
+  .steps > li::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 6px; width: 1px; background: var(--line); }
+  .steps > li:last-child::after { display: none; }
+  .steps > li > b { display: block; font-size: 17px; line-height: 1.6; }
+  .steps > li > p { margin-top: 4px; }
+
+  .order { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; margin-top: 26px; }
+  .order > div { background: var(--surface); border-radius: 16px; box-shadow: 0 0 0 1px var(--line); padding: 20px; }
+  .order .h { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .order .tile { width: 38px; height: 38px; border-radius: 11px; }
+  .order .tile svg.i { width: 19px; height: 19px; }
+  .order ol { margin: 0; padding-left: 1.2em; font-size: 15px; color: var(--ink-2); }
+  .order > .arr { background: none; box-shadow: none; padding: 0; display: grid; place-items: center; color: var(--soft); }
+
+  details.qa { border-top: 1px solid var(--line); }
+  details.qa:last-of-type { border-bottom: 1px solid var(--line); }
+  details.qa summary { cursor: pointer; list-style: none; padding: 17px 36px 17px 0; font-weight: 600; position: relative; line-height: 1.55; }
+  details.qa summary::-webkit-details-marker { display: none; }
+  details.qa summary svg.i { position: absolute; right: 4px; top: 20px; color: var(--muted); transition: transform 0.2s var(--ease-out); }
+  details.qa[open] summary svg.i { transform: rotate(180deg); }
+  details.qa > div { padding: 0 0 20px; color: var(--ink-2); }
+  details.qa > div p:first-child { margin-top: 0; }
+  .qas { margin-top: 20px; }
+
+  @media (max-width: 1000px) {
+    .doc { grid-template-columns: 1fr; gap: 0; }
+    .toc { display: none; }
+    .toc-m { display: block; margin-top: 28px; border-radius: var(--r-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+    .toc-m summary { cursor: pointer; list-style: none; padding: 14px 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .toc-m summary::-webkit-details-marker { display: none; }
+    .toc-m > div { padding: 0 16px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    .toc-m a { padding: 6px 0; color: var(--ink-2); text-decoration: none; font-size: 15px; }
+    .toc-m b { grid-column: 1 / -1; margin-top: 10px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  }
+  @media (max-width: 640px) {
+    .jump { grid-template-columns: 1fr; }
+    .jump a { flex-direction: row; align-items: center; }
+    .part { padding: 22px 20px; margin-top: 72px; }
+    .part h2 { font-size: 25px; }
+    article h2.s { font-size: 23px; flex-wrap: wrap; }
+    .pair2 { grid-template-columns: 1fr; }
+    .order { grid-template-columns: 1fr; }
+    .order > .arr { transform: rotate(90deg); }
+    table, tbody, tr, th, td { display: block; width: auto; }
+    tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+    tr:first-child { border-top: 1px solid var(--line); }
+    th, td, tr:first-child > * { border: 0; padding: 2px 0; }
+    .toc-m > div { grid-template-columns: 1fr; }
+  }
+</style>
 </head>
 <body>
+<!-- icons:start --><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528" /></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-life-buoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="m4.93 4.93 4.24 4.24" /> <path d="m14.83 9.17 4.24-4.24" /> <path d="m14.83 14.83 4.24 4.24" /> <path d="m9.17 14.83-4.24 4.24" /> <circle cx="12" cy="12" r="4" /></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01" /> <path d="M3 12h.01" /> <path d="M3 19h.01" /> <path d="M8 5h13" /> <path d="M8 12h13" /> <path d="M8 19h13" /></symbol><symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M15 18h-5" /> <path d="M18 14h-8" /> <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2" /> <rect width="8" height="4" x="10" y="6" rx="1" /></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5" /> <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol></svg><!-- icons:end -->
 <a class="skip" href="#main">본문으로 건너뛰기</a>
+
 <header class="top"><div class="wrap top-in">
-  <a class="brand" href="index.html" aria-label="raju-auth 소개"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>raju-auth</a>
+  <a class="brand" href="./" aria-label="raju-auth · raju-board 소개"><span class="mark" aria-hidden="true"><span class="a"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><span class="b"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span></span>raju<small>auth · board</small></a>
   <nav class="nav" aria-label="주 메뉴">
-    <a href="index.html#how">동작 방식</a>
-    <a href="index.html#security">보안</a>
-    <a href="index.html#install">설치</a>
-    <a class="keep" href="manual.html" aria-current="page">매뉴얼</a>
-    <a class="keep ext" href="https://github.com/byraju-hub/raju-auth" rel="noopener">GitHub</a>
+    <a class="hide-s" href="./">소개</a>
+    <a href="#start">시작하기</a>
+    <a href="#auth">raju-auth</a>
+    <a href="#board">raju-board</a>
+    <a href="#trouble">문제 해결</a>
   </nav>
+  <div class="top-act"><a class="btn sm dark" href="./#get">내려받기</a></div>
 </div></header>
-<main id="main"><div class="wrap doc"><nav class="toc" aria-label="목차"><p>목차</p><ol><li><a href="#intro">소개</a></li><li><a href="#need">준비물</a></li><li><a href="#install">설치</a></li><li><a href="#i1" class="sub">1. 파일 올리기</a></li><li><a href="#i2" class="sub">2. 설치 화면 열기</a></li><li><a href="#i3" class="sub">3. 환경과 데이터베이스</a></li><li><a href="#i4" class="sub">4. 사이트와 최고관리자</a></li><li><a href="#i5" class="sub">5. 설치 끝</a></li><li><a href="#first">처음 해 둘 일</a></li><li><a href="#users">방문자 사용법</a></li><li><a href="#u1" class="sub">가입</a></li><li><a href="#u2" class="sub">로그인</a></li><li><a href="#u3" class="sub">첫 화면과 내 정보</a></li><li><a href="#admin">관리자 사용법</a></li><li><a href="#a1" class="sub">계정과 교인 확인</a></li><li><a href="#a2" class="sub">프로그램 사용 허가</a></li><li><a href="#a3" class="sub">프로그램 설정</a></li><li><a href="#a4" class="sub">사이트 설정</a></li><li><a href="#a5" class="sub">기록</a></li><li><a href="#level">보안 수준</a></li><li><a href="#update">새 버전으로 올리기</a></li><li><a href="#connect">프로그램 연결</a></li><li><a href="#trouble">문제가 생기면</a></li></ol></nav><article class="article">
-<div class="title">
-  <p class="meta">버전 0.7.0 기준</p>
-  <h1 style="margin-top:8px">raju-auth 매뉴얼</h1>
-  <p class="lede">설치부터 가입, 사용 허가, 새 버전 적용까지. 이 화면들은 가짜 자료로 만든 시험 사이트(은혜교회)에서 찍은 것이라 실제 사람과 이름이 아닙니다.</p>
-</div>
 
-<section id="intro">
-<h2>소개</h2>
-<p>raju-auth 는 한 사이트에 설치한 여러 프로그램(교적, 재정, 부서, 게시판 …)이 함께 쓰는 로그인입니다. 사람은 계정 하나를 갖고, 프로그램마다 사용 허가를 따로 받습니다.</p>
-<ul>
-<li>로그인과 로그아웃은 한 곳에서 합니다. 계정을 정지하거나 비밀번호를 바꾸면 모든 프로그램에서 바로 끝납니다.</li>
-<li>교적 등급, 재정 역할 같은 세부 권한은 각 프로그램이 정합니다. raju-auth 는 "이 사람이 이 프로그램에 들어와도 되는가"만 답합니다.</li>
-<li>PHP 와 MariaDB(또는 MySQL)가 있는 웹호스팅에 파일을 올려 설치합니다. Composer 나 명령창이 필요 없습니다.</li>
-</ul>
-<div class="diagram" role="img" aria-label="프로그램이 로그인 화면으로 보내고, 입장권을 받아 열린다">
-  <div class="d"><b>프로그램</b><span>/cm /fm /dm</span></div>
-  <div class="a"><i>→</i>로그인하러</div>
-  <div class="d"><b>raju-auth</b><span>/auth</span></div>
-  <div class="a"><i>→</i>30초 입장권</div>
-  <div class="d"><b>프로그램</b><span>화면이 열림</span></div>
-</div>
-</section>
+<main id="main"><div class="wrap doc">
 
-<section id="need">
-<h2>준비물</h2>
-<div class="tbl-wrap"><table>
-<thead><tr><th>항목</th><th>내용</th></tr></thead>
-<tbody>
-<tr><td>호스팅</td><td>PHP 8.1 이상, MariaDB 또는 MySQL, https(인증서). 카페24 같은 일반 웹호스팅이면 됩니다.</td></tr>
-<tr><td>PHP 확장</td><td><code>pdo_mysql</code>, <code>mbstring</code>, <code>json</code>, <code>openssl</code>. 설치 화면이 점검해 줍니다.</td></tr>
-<tr><td>파일 올리기</td><td>FTP 또는 SFTP 프로그램(FileZilla 등). 설치 확인 코드를 읽으려면 서버의 파일을 열 수 있어야 합니다.</td></tr>
-<tr><td>데이터베이스</td><td>호스팅에서 만든 DB 이름, 사용자, 비밀번호. 다른 raju 프로그램과 <strong>같은 DB</strong> 를 씁니다.</td></tr>
-</tbody></table></div>
-</section>
+<nav class="toc" id="toc" aria-label="목차">
+  <div class="grp start">
+    <a class="gh" href="#start"><i></i>시작하기</a>
+    <a class="sub" href="#overview">두 프로그램의 관계</a>
+    <a class="sub" href="#need">준비물</a>
+    <a class="sub" href="#order">설치 순서</a>
+  </div>
+  <div class="grp auth">
+    <a class="gh" href="#auth"><i></i>raju-auth</a>
+    <a class="sub" href="#auth-install">설치</a>
+    <a class="sub" href="#auth-first">처음 해 둘 일</a>
+    <a class="sub" href="#auth-users">가입과 로그인</a>
+    <a class="sub" href="#auth-admin">관리자 사용법</a>
+    <a class="sub" href="#auth-level">보안 수준</a>
+    <a class="sub" href="#auth-update">새 버전 올리기</a>
+    <a class="sub" href="#auth-connect">프로그램 연결</a>
+  </div>
+  <div class="grp board">
+    <a class="gh" href="#board"><i></i>raju-board</a>
+    <a class="sub" href="#board-install">설치</a>
+    <a class="sub" href="#board-first">처음 설정</a>
+    <a class="sub" href="#boards">게시판 만들기</a>
+    <a class="sub" href="#writing">글쓰기</a>
+    <a class="sub" href="#manage">글 관리와 휴지통</a>
+    <a class="sub" href="#visitor">방문자 화면</a>
+    <a class="sub" href="#files">사진과 파일</a>
+    <a class="sub" href="#storage">저장공간과 기록</a>
+    <a class="sub" href="#site">사이트에 붙이기</a>
+    <a class="sub" href="#board-update">새 버전 올리기</a>
+  </div>
+  <div class="grp help">
+    <a class="gh" href="#trouble"><i></i>문제 해결</a>
+    <a class="sub" href="#trouble-auth">로그인 문제</a>
+    <a class="sub" href="#trouble-board">게시판 문제</a>
+    <a class="sub" href="#license">라이선스</a>
+  </div>
+</nav>
 
-<section id="install">
-<h2>설치</h2>
-<p>저장소의 <code>server/</code> 폴더가 곧 사이트의 <code>/auth</code> 폴더입니다. 아래 다섯 단계로 끝납니다.</p>
+<article>
+  <div class="intro">
+    <h1>raju 매뉴얼<span>설치부터 사용까지</span></h1>
+    <p>통합 로그인 raju-auth 와 게시판 raju-board 를 한 페이지에 정리했습니다. 처음이라면 시작하기부터 순서대로 읽으세요. 화면은 가짜 자료로 만든 시험 사이트(은혜교회, 한빛마을교회)에서 찍었습니다.</p>
+    <details class="toc-m"><summary><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>목차</summary><div>
+      <b>시작하기</b><a href="#overview">두 프로그램의 관계</a><a href="#need">준비물</a><a href="#order">설치 순서</a>
+      <b>raju-auth</b><a href="#auth-install">설치</a><a href="#auth-first">처음 해 둘 일</a><a href="#auth-users">가입과 로그인</a><a href="#auth-admin">관리자 사용법</a><a href="#auth-level">보안 수준</a><a href="#auth-update">새 버전 올리기</a><a href="#auth-connect">프로그램 연결</a>
+      <b>raju-board</b><a href="#board-install">설치</a><a href="#board-first">처음 설정</a><a href="#boards">게시판 만들기</a><a href="#writing">글쓰기</a><a href="#manage">글 관리와 휴지통</a><a href="#visitor">방문자 화면</a><a href="#files">사진과 파일</a><a href="#storage">저장공간과 기록</a><a href="#site">사이트에 붙이기</a><a href="#board-update">새 버전 올리기</a>
+      <b>문제 해결</b><a href="#trouble-auth">로그인 문제</a><a href="#trouble-board">게시판 문제</a><a href="#license">라이선스</a>
+    </div></details>
+    <div class="jump">
+      <a href="#start"><span class="tile both"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span><div><b>시작하기</b><span>관계, 준비물, 설치 순서</span></div></a>
+      <a href="#auth"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><b>raju-auth</b><span>로그인, 계정, 사용 허가</span></div></a>
+      <a href="#board"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><div><b>raju-board</b><span>게시판, 글쓰기, 사이트 연결</span></div></a>
+    </div>
+  </div>
 
-<h3 id="i1" class="steps-h"><span class="sd">1</span>파일 올리기</h3>
-<p><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">GitHub</a> 에서 받은 <code>server/</code> 폴더의 <strong>안쪽 내용</strong>을 사이트의 <code>/auth</code> 폴더에 올립니다. 올린 뒤 <code>/auth/data</code> 폴더에 쓰기 권한(707)을 줍니다.</p>
-<div class="codewrap"><button type="button" class="copy-btn">복사</button><pre><code><span class="c"># 올린 뒤 서버의 모양</span>
+  <!-- ======================================================= 시작하기 -->
+  <div class="part start" id="start"><span class="tile both"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span><div><h2>시작하기</h2><p>두 프로그램이 어떻게 함께 동작하는지, 무엇을 준비하고 어떤 순서로 설치하는지</p></div></div>
+
+  <section id="overview">
+    <h2 class="s">두 프로그램의 관계</h2>
+    <p class="lead">raju-auth 는 한 사이트의 여러 프로그램이 함께 쓰는 로그인이고, raju-board 는 그 로그인을 쓰는 게시판입니다. 게시판에는 로그인 화면이 따로 없습니다.</p>
+    <ul>
+      <li>사람은 raju-auth 에 계정 하나를 갖고, 프로그램마다 사용 허가를 따로 받습니다.</li>
+      <li>게시판에 로그인이 필요하면 raju-auth 로 보내고, 30초짜리 일회용 입장권을 받아 돌아옵니다. 게시판은 비밀번호를 보지 않습니다.</li>
+      <li>로그아웃, 계정 정지, 비밀번호 변경은 raju-auth 한 곳에서 하면 모든 프로그램에 바로 적용됩니다.</li>
+      <li>게시판 안의 세부 권한(어느 게시판에 쓸 수 있는지)은 raju-board 가 정합니다. raju-auth 는 "이 사람이 게시판에 들어와도 되는가"만 답합니다.</li>
+    </ul>
+  </section>
+
+  <section id="need">
+    <h2 class="s">준비물</h2>
+    <table>
+      <tr><th>호스팅</th><td>PHP 8.1 이상, MariaDB 10.4 이상 또는 MySQL 8, Apache 와 <code>.htaccess</code>(mod_rewrite), https 인증서. 카페24 같은 일반 웹호스팅이면 됩니다.</td></tr>
+      <tr><th>PHP 확장</th><td>raju-auth: <code>pdo_mysql</code>, <code>mbstring</code>, <code>json</code>, <code>openssl</code>. raju-board: 여기에 <code>gd</code>(WebP), <code>fileinfo</code>, <code>dom</code>. <code>curl</code>(유튜브 제목)과 <code>exif</code>(사진 회전)는 있으면 좋습니다. 설치 화면이 점검해 줍니다.</td></tr>
+      <tr><th>데이터베이스</th><td>호스팅에서 만든 DB 이름, 사용자, 비밀번호 하나. 두 프로그램이 <b>같은 DB</b> 를 쓰고 표 앞글자로 나뉩니다(<code>au_</code>, <code>rb_</code>).</td></tr>
+      <tr><th>올리는 도구</th><td>FTP 또는 SFTP 프로그램(FileZilla 등). 설치 확인 코드를 읽으려면 서버의 파일을 열 수 있어야 합니다. Composer, Node, 명령창은 필요 없습니다.</td></tr>
+    </table>
+  </section>
+
+  <section id="order">
+    <h2 class="s">설치 순서</h2>
+    <p>raju-auth 를 먼저 설치하고, 같은 데이터베이스에 raju-board 를 설치합니다. 게시판 설치 화면이 raju-auth 를 찾아 스스로 등록합니다.</p>
+    <div class="order">
+      <div><div class="h"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><b>1. raju-auth</b></div><ol><li><code>/auth</code> 에 올리기</li><li><code>/auth/install/</code> 에서 설치</li><li>최고관리자로 로그인해 보기</li></ol></div>
+      <div class="arr"><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg></div>
+      <div><div class="h"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><b>2. raju-board</b></div><ol><li><code>/board</code> 에 올리기</li><li><code>/board/install/</code> 에서 설치</li><li><code>/board/admin/</code> 에서 시작</li></ol></div>
+    </div>
+    <pre><code><span class="c"># 설치가 끝난 사이트 폴더</span>
+auth/      <span class="c"># raju-auth (data/ 는 쓰기 권한 707)</span>
+board/     <span class="c"># raju-board (data/ 는 쓰기 권한 707)</span>
+attach/    <span class="c"># 게시판의 사진과 첨부파일. board 설치 화면이 만듭니다</span></code></pre>
+  </section>
+
+  <!-- ======================================================= raju-auth -->
+  <div class="part auth" id="auth"><span class="tile auth"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><div><h2>raju-auth 매뉴얼</h2><p>통합 로그인. 버전 0.7.0 기준</p></div></div>
+
+  <section id="auth-install">
+    <h2 class="s">설치 <span class="tag auth">raju-auth</span></h2>
+    <p>저장소의 <code>server/</code> 폴더가 곧 사이트의 <code>/auth</code> 폴더입니다. 아래 다섯 단계로 끝납니다.</p>
+    <ol class="steps auth">
+      <li><b>파일 올리기</b>
+        <p><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">내려받은</a> <code>server/</code> 폴더의 <b>안쪽 내용</b>을 사이트의 <code>/auth</code> 에 올리고, <code>/auth/data</code> 폴더에 쓰기 권한(707)을 줍니다.</p>
+        <pre><code><span class="c"># 올린 뒤 서버의 모양</span>
 /auth/index.php
 /auth/pages/  /auth/lib/  /auth/client/
 /auth/migrations/  /auth/install/
-/auth/data/        <span class="c"># 쓰기 권한 707</span></code></pre></div>
-<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>설치 확인 코드는 <code>/auth/data/install-code.txt</code> 에 저절로 만들어집니다. 처음 설치 화면을 열면 생기니, 화면을 한 번 열어 본 뒤 FTP 로 이 파일을 열어 코드를 확인하세요.</p></div></div>
+/auth/data/        <span class="c"># 쓰기 권한 707</span></code></pre></li>
+      <li><b>설치 화면 열기</b>
+        <p><code>https://사이트주소/auth/install/</code> 을 엽니다. 아무나 설치하지 못하도록 확인 코드 12자리를 묻습니다. 이 화면을 처음 열면 <code>/auth/data/install-code.txt</code> 가 만들어지니 FTP 로 열어 코드를 확인하세요.</p>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-1.webp" alt="설치 1단계. 서버의 확인 코드를 입력하는 칸과 환경 점검" width="1200" height="1825" loading="lazy"></div></figure></li>
+      <li><b>환경과 데이터베이스</b>
+        <p>PHP 버전과 확장, 쓰기 권한을 점검한 뒤 DB 접속 정보를 넣습니다. 카페24는 보통 접속 주소가 <code>localhost</code> 입니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-2.webp" alt="설치 2단계. 환경 점검 결과와 데이터베이스 접속 정보" width="1200" height="1955" loading="lazy"></div></figure></li>
+      <li><b>사이트와 최고관리자</b>
+        <p>사이트 종류(개인·교회·회사·기관·기타)와 이름, 주소를 정하고 첫 최고관리자를 만듭니다. 교회는 화면 문구가 '교인', 나머지는 '구성원'입니다. 비밀번호는 8자 이상입니다.</p>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-3.webp" alt="설치 3단계. 사이트 종류, 이름, 최고관리자 정보" width="1200" height="2143" loading="lazy"></div></figure>
+        <div class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>같은 DB 에 교적 프로그램이 이미 있으면 "교적 계정으로 시작"을 고를 수 있습니다. 교적 계정이 비밀번호째 옮겨지고 교적 최고관리자가 여기서도 최고관리자가 됩니다.</div></div></li>
+      <li><b>설치 끝</b>
+        <p>확인 코드 파일은 지워지고, 설치 화면은 더 이상 아무것도 바꾸지 않습니다. 최고관리자로 로그인해 봅니다.</p>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/install/</span></div><img src="img/auth/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy"></div></figure></li>
+    </ol>
+  </section>
 
-<h3 id="i2" class="steps-h"><span class="sd">2</span>설치 화면 열기</h3>
-<p>브라우저에서 <code>https://사이트주소/auth/install/</code> 을 엽니다. 확인 코드 12자리를 입력해야 시작할 수 있습니다. 아무나 설치하지 못하게 하려는 장치입니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-1.webp" alt="설치 1단계 화면. 서버의 확인 코드를 입력하는 칸" width="1200" height="1825" loading="lazy" decoding="async"></div><figcaption>확인 코드와 환경 점검. 서버 파일에 적힌 코드를 입력합니다.</figcaption></figure>
+  <section id="auth-first">
+    <h2 class="s">처음 해 둘 일 <span class="tag auth">raju-auth</span></h2>
+    <ol>
+      <li><b>로그인</b>해서 관리 화면의 <b>사이트 설정</b>을 엽니다. 사이트 주소가 비어 있으면 최고관리자가 https 로 처음 볼 때 저절로 채워집니다.</li>
+      <li>가입 방식, 보안 수준 시간, 글꼴을 정합니다. 자세한 것은 <a href="#a-settings">사이트 설정</a>에 있습니다.</li>
+      <li>raju-board 같은 프로그램을 설치하면 <b>프로그램</b> 목록에 스스로 나타납니다. 보안 수준과 가입 방식을 확인하세요.</li>
+      <li>계정을 도울 사람이 있으면 <b>계정 담당</b>으로 지정합니다. 교인 확인과 임시 비밀번호 발급을 맡습니다.</li>
+    </ol>
+    <div class="note"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><div>설치가 끝난 서버에서 <code>/auth/install/</code> 은 쓸 일이 없습니다. 보안을 더 높이려면 <code>.htaccess</code> 로 그 폴더를 막아 두세요.</div></div>
+  </section>
 
-<h3 id="i3" class="steps-h"><span class="sd">3</span>환경과 데이터베이스</h3>
-<p>PHP 버전과 확장, 쓰기 권한을 점검한 뒤 DB 접속 정보를 입력합니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-2.webp" alt="설치 2단계 화면. 환경 점검 결과와 데이터베이스 접속 정보 입력" width="1200" height="1955" loading="lazy" decoding="async"></div><figcaption>데이터베이스 접속 정보를 입력합니다.</figcaption></figure>
+  <section id="auth-users">
+    <h2 class="s">가입과 로그인 <span class="tag auth">raju-auth</span></h2>
+    <h3>가입</h3>
+    <p>가입은 본인이 합니다. 아이디, 비밀번호, 이름만 있으면 되고 연락처와 이메일은 선택입니다. "교인입니다"를 고르면 교인 확인 요청이 계정 담당에게 갑니다.</p>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/signup</span></div><img src="img/auth/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청" width="1200" height="2325" loading="lazy"></div></figure>
+    <p>가입 즉시 사용으로 정한 프로그램은 바로 열립니다. 업무 프로그램은 가입한 뒤 첫 화면에서 <b>사용 신청</b>을 눌러 담당자의 허가를 받습니다.</p>
 
-<h3 id="i4" class="steps-h"><span class="sd">4</span>사이트와 최고관리자</h3>
-<p>사이트 종류(개인·교회·회사·기관·기타)와 이름, 사이트 주소를 정하고 첫 최고관리자 계정을 만듭니다. 종류에 따라 화면 문구가 달라집니다. 교회는 '교인', 나머지는 '구성원'입니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-3.webp" alt="설치 3단계 화면. 사이트 종류, 이름, 최고관리자 정보 입력" width="1200" height="2143" loading="lazy" decoding="async"></div><figcaption>사이트와 최고관리자. 비밀번호는 8자 이상, 72바이트 이하입니다.</figcaption></figure>
-<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>같은 DB 에 교적 프로그램이 이미 있으면 "교적 계정으로 시작"을 고를 수 있습니다. 교적 계정이 비밀번호째 옮겨지고 교적 최고관리자가 여기서도 최고관리자가 됩니다.</p></div></div>
+    <h3>로그인</h3>
+    <p>아이디와 비밀번호를 넣습니다. 로그인 상태 유지(기본 30일)는 보안 수준 1 프로그램에만 적용됩니다. 비밀번호를 연달아 틀리면 15분 동안 막힙니다.</p>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/login</span></div><img src="img/auth/login.webp" alt="로그인 화면" width="1200" height="1481" loading="lazy"></div></figure>
+    <p>게시판에서 넘어왔다면 로그인 뒤 바로 게시판으로 돌아갑니다. 이미 로그인한 브라우저는 누구나 보는 게시판에도 로그인된 상태로 들어갑니다.</p>
 
-<h3 id="i5" class="steps-h"><span class="sd">5</span>설치 끝</h3>
-<p>설치가 끝나면 확인 코드 파일은 지워지고, 설치 화면은 아무것도 바꾸지 않습니다. 이제 로그인할 수 있습니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy" decoding="async"></div><figcaption>설치가 끝난 화면.</figcaption></figure>
-</section>
+    <h3>첫 화면과 내 정보</h3>
+    <p>첫 화면에는 허가받은 프로그램만 보입니다. 아래 <b>사용 신청</b>에서 업무 프로그램 허가를 요청하고 상태를 봅니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/</span></div><img src="img/auth/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청" width="1600" height="1014" loading="lazy"></div></figure>
+    <p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다. <b>내 정보</b>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기를 보고 다른 기기를 로그아웃시킵니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/me</span></div><img src="img/auth/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy"></div></figure>
+  </section>
 
-<section id="first">
-<h2>처음 해 둘 일</h2>
-<ol>
-<li><strong>로그인</strong>해서 관리 화면의 <strong>사이트 설정</strong>을 엽니다. 사이트 주소가 비어 있으면 자동으로 채워집니다(최고관리자가 https 로 처음 볼 때).</li>
-<li>가입 방식과 보안 수준 시간, 글꼴을 정합니다. 자세한 것은 아래 <a href="#a4">사이트 설정</a>.</li>
-<li>다른 프로그램(교적·재정·부서 …)을 설치하면 <strong>프로그램</strong> 목록에 스스로 나타납니다. 보안 수준과 가입 방식을 확인하세요.</li>
-<li>계정을 도울 사람이 있으면 <strong>계정 담당</strong>으로 지정합니다. 교인 확인과 임시 비밀번호 발급을 맡습니다.</li>
-</ol>
-<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>설치가 끝난 서버에서 <code>/auth/install/</code> 은 쓸 일이 없습니다. 보안을 더 높이려면 <code>.htaccess</code> 로 그 폴더를 막아 두세요.</p></div></div>
-</section>
+  <section id="auth-admin">
+    <h2 class="s">관리자 사용법 <span class="tag auth">raju-auth</span></h2>
+    <p>관리 화면은 <b>비밀번호 재확인</b>이 필요합니다. 최고관리자는 모든 메뉴를, 계정 담당은 계정을, 프로그램 책임자는 자기 프로그램의 사용 허가를 봅니다.</p>
 
-<section id="users">
-<h2>방문자 사용법</h2>
+    <h3>계정과 교인 확인</h3>
+    <p>계정 목록은 <b>교인 확인 요청</b>, <b>사용 신청</b>, <b>관리 역할</b>, <b>정지</b>로 나눠 보고, 이름·아이디·전화·이메일로 찾습니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/accounts</span></div><img src="img/auth/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy"></div></figure>
+    <p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <b>교인하고 연결</b>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트는 <b>연결하지 않고 교인 확인</b>만 합니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/account?id=4</span></div><img src="img/auth/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 보인다" width="1600" height="2387" loading="lazy"></div></figure>
+    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</div></div>
 
-<h3 id="u1">가입</h3>
-<p>가입은 본인이 합니다. 아이디, 비밀번호, 이름만 있으면 되고 연락처와 이메일은 선택입니다. "교인입니다"를 고르면 교인 확인 요청이 계정 담당에게 갑니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/signup</span></div><img src="assets/shots/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청 선택" width="1200" height="2325" loading="lazy" decoding="async"></div></figure>
-<p>가입 즉시 사용으로 정해진 프로그램(예: 성경통독)은 바로 열립니다. 업무 프로그램은 가입한 뒤 첫 화면에서 <strong>사용 신청</strong>을 눌러 담당자의 허가를 받습니다.</p>
+    <h3>프로그램 사용 허가</h3>
+    <p>계정 상세의 <b>프로그램 사용 허가</b>에서 프로그램마다 허가, 정지, 책임자 지정을 합니다. 책임자는 그 프로그램의 사용 허가를 직접 다룹니다. 「게시판」의 책임자는 raju-board 의 게시판 관리자가 됩니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/account?id=3</span></div><img src="img/auth/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy"></div></figure>
 
-<h3 id="u2">로그인</h3>
-<p>아이디와 비밀번호를 입력합니다. 로그인 상태 유지(기본 30일)는 보안 수준 1 프로그램에만 적용됩니다. 비밀번호를 연달아 틀리면 15분 동안 막힙니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/login</span></div><img src="assets/shots/login.webp" alt="로그인 화면" width="1200" height="1481" loading="lazy" decoding="async"></div></figure>
-<p>프로그램에서 넘어왔다면 로그인 뒤 바로 그 프로그램으로 돌아갑니다. 이미 로그인한 브라우저는 게시판처럼 누구나 보는 프로그램에도 저절로 들어갑니다.</p>
+    <h3>프로그램 설정</h3>
+    <p><b>프로그램</b> 메뉴에서 프로그램마다 필요한 <b>보안 수준</b>, <b>가입한 사람</b>의 처리 방식(가입 즉시 사용, 담당자 허가, 본인 전용), 순서, 사용 여부를 정합니다. 프로그램은 설치할 때 스스로 등록되니 직접 추가할 일은 없습니다. <b>초대 링크</b>도 여기서 만듭니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/apps</span></div><img src="img/auth/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy"></div></figure>
 
-<h3 id="u3">첫 화면과 내 정보</h3>
-<p>첫 화면에는 허가된 프로그램만 보입니다. 아래의 <strong>사용 신청</strong>에서 업무 프로그램 허가를 요청하고, 신청 중인지 상태도 봅니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청 상태" width="1600" height="1014" loading="lazy" decoding="async"></div></figure>
-<p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-new.webp" alt="교인 확인을 요청하라는 안내가 보이는 첫 화면" width="1600" height="1286" loading="lazy" decoding="async"></div></figure>
-<p><strong>내 정보</strong>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기와 다른 기기 로그아웃, 최근 기록을 봅니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/me</span></div><img src="assets/shots/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy" decoding="async"></div></figure>
-</section>
+    <h3 id="a-settings">사이트 설정</h3>
+    <p>최고관리자만 열 수 있습니다.</p>
+    <h4>사이트와 가입</h4>
+    <p>사이트 종류와 이름, 사이트 주소, 가입 방식(열림, 승인, 닫힘)을 정합니다. <b>사이트 주소</b>는 이메일 링크와 돌아갈 주소에 쓰이므로 정확해야 합니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy"></div></figure>
+    <h4>글꼴</h4>
+    <p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 같은 SIL 오픈 폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-font.webp" alt="글꼴 선택 목록" width="1600" height="1404" loading="lazy"></div></figure>
+    <h4>로그인과 보안 수준</h4>
+    <p>로그인 유지 기간, 수준 2 의 재확인 시간(기본 8시간)과 쉬는 시간(기본 30분)을 바꿉니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy"></div></figure>
+    <h4>메일, 체험 계정, 방문 기록</h4>
+    <ul>
+      <li><b>메일</b>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다.</li>
+      <li><b>체험 계정</b>은 데모 사이트용입니다. 실제 교인 자료가 있는 사이트에서는 켜지 않습니다.</li>
+      <li><b>방문 기록</b>에는 통계 스크립트(.js) 주소를 적습니다. 비워 두면 아무것도 불러오지 않습니다.</li>
+    </ul>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/settings</span></div><img src="img/auth/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy"></div></figure>
 
-<section id="admin">
-<h2>관리자 사용법</h2>
-<p>관리 화면은 <strong>비밀번호 재확인</strong>이 필요합니다. 최고관리자는 모든 메뉴를, 계정 담당은 계정을, 프로그램 책임자는 자기 프로그램의 사용 허가를 봅니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-admin.webp" alt="최고관리자의 첫 화면. 위쪽에 관리 메뉴가 있다" width="1600" height="600" loading="lazy" decoding="async"></div></figure>
+    <h3>기록</h3>
+    <p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/admin/log</span></div><img src="img/auth/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy"></div></figure>
+  </section>
 
-<h3 id="a1">계정과 교인 확인</h3>
-<p>계정 목록은 <strong>교인 확인 요청</strong>, <strong>사용 신청</strong>, <strong>관리 역할</strong>, <strong>정지</strong>로 나눠 볼 수 있고 이름·아이디·전화·이메일로 찾습니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/accounts</span></div><img src="assets/shots/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy" decoding="async"></div></figure>
-<p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <strong>교인하고 연결</strong>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트라면 <strong>연결하지 않고 교인 확인</strong>만 합니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/account?id=4</span></div><img src="assets/shots/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 두 명 보인다" width="1600" height="2387" loading="lazy" decoding="async"></div></figure>
-<div class="note warn"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><p>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</p></div></div>
+  <section id="auth-level">
+    <h2 class="s">보안 수준 <span class="tag auth">raju-auth</span></h2>
+    <p>프로그램마다, 프로그램 안의 작업마다 필요한 수준을 정합니다.</p>
+    <table>
+      <tr><th>1 · 기본</th><td>로그인만 되어 있으면 됩니다. 로그인 유지(30일)가 적용됩니다.</td></tr>
+      <tr><th>2 · 최근 확인</th><td>최근 8시간 안에 비밀번호를 입력했어야 하고, 30분 동안 쓰지 않으면 다시 묻습니다. raju-auth 관리 화면과 게시판의 관리·글쓰기 화면이 수준 2 입니다.</td></tr>
+      <tr><th>3 · 인증 앱</th><td>아직 준비 중이라 지금은 2와 같게 동작합니다.</td></tr>
+    </table>
+    <p>수준을 채우지 못하면 비밀번호 재확인 화면이 나오고, 확인하면 하던 화면으로 돌아갑니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/login?level=2</span></div><img src="img/auth/reauth.webp" alt="비밀번호 재확인 화면" width="1600" height="790" loading="lazy"></div></figure>
+  </section>
 
-<h3 id="a2">프로그램 사용 허가</h3>
-<p>계정 상세의 <strong>프로그램 사용 허가</strong>에서 프로그램마다 허가, 정지, 책임자 지정을 합니다. 책임자는 그 프로그램의 사용 허가를 직접 다룹니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/account?id=3</span></div><img src="assets/shots/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy" decoding="async"></div></figure>
+  <section id="auth-update">
+    <h2 class="s">새 버전 올리기 <span class="tag auth">raju-auth</span></h2>
+    <ol class="steps auth">
+      <li><b>덮어쓰기</b><p>새 버전의 <code>server/</code> 파일을 서버의 <code>/auth</code> 에 덮어씁니다. <b><code>data/</code> 폴더는 그대로</b> 둡니다(설정과 로그가 들어 있습니다).</p></li>
+      <li><b>최고관리자 로그인</b><p>데이터베이스 구조가 바뀐 버전이면 로그인과 <code>/auth/update</code> 외에는 잠시 열리지 않습니다.</p></li>
+      <li><b>새 버전 적용</b><p>여러 번 눌러도 안전하고, 자료는 지워지지 않습니다.</p></li>
+    </ol>
+    <div class="pair2">
+      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/update</span></div><img src="img/auth/update.webp" alt="새 버전 적용 안내 화면" width="1600" height="611" loading="lazy"></div></figure>
+      <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">example.org/auth/update</span></div><img src="img/auth/update-done.webp" alt="새 버전 적용이 끝난 화면" width="1600" height="631" loading="lazy"></div></figure>
+    </div>
+    <div class="note"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div>구조 변경이 없는 버전은 저절로 맞춰지니 이 화면이 나오지 않습니다. 올리기 전에 DB 를 백업해 두면 가장 안전합니다.</div></div>
+  </section>
 
-<h3 id="a3">프로그램 설정</h3>
-<p><strong>프로그램</strong> 메뉴에서 프로그램마다 들어갈 때 필요한 <strong>보안 수준</strong>, <strong>가입한 사람</strong>의 처리 방식(가입 즉시 사용 · 담당자 허가 · 본인 전용), 순서, 사용 여부를 정합니다. 프로그램을 설치하면 스스로 등록되니 직접 추가할 일은 없습니다. <strong>초대 링크</strong>도 여기서 만듭니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/apps</span></div><img src="assets/shots/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy" decoding="async"></div></figure>
+  <section id="auth-connect">
+    <h2 class="s">프로그램 연결 <span class="tag auth">raju-auth</span></h2>
+    <p>raju-board 는 이미 연결되어 있습니다. 새 프로그램을 만든다면 연결 파일 <code>server/client/raju-auth-client.php</code>(MIT)를 복사해 씁니다. 프로그램이 할 일은 세 가지입니다.</p>
+    <ol>
+      <li>설치할 때 <code>RajuAuthClient::register()</code> 로 자신을 등록합니다.</li>
+      <li>로그인이 필요하면 <code>/auth/login?app=코드</code> 로 보냅니다.</li>
+      <li>돌아온 입장권을 확인하고, 이후 요청마다 세션이 살아 있는지 봅니다.</li>
+    </ol>
+    <p>자세한 규칙과 예제는 <a href="https://github.com/byraju-hub/raju-auth/blob/main/docs/CONNECTING.md" rel="noopener">CONNECTING.md</a> 에 있습니다.</p>
+  </section>
 
-<h3 id="a4">사이트 설정</h3>
-<p>최고관리자만 열 수 있습니다. 가운데 몇 가지만 알면 됩니다.</p>
-<h4 style="margin:24px 0 8px;font-size:1.0625rem">사이트와 가입</h4>
-<p>사이트 종류와 이름, 사이트 주소, 가입 방식(열림 · 승인 · 닫힘)을 정합니다. <strong>사이트 주소</strong>는 이메일 링크와 돌아갈 주소에 쓰이므로 정확해야 합니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy" decoding="async"></div></figure>
-<h4 style="margin:24px 0 8px;font-size:1.0625rem">글꼴</h4>
-<p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 등 SIL 오픈 폰트를 고를 수 있습니다. 웹폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-font.webp" alt="글꼴 선택 목록. 글꼴마다 예문이 보인다" width="1600" height="1404" loading="lazy" decoding="async"></div></figure>
-<h4 style="margin:24px 0 8px;font-size:1.0625rem">로그인과 보안 수준</h4>
-<p>로그인 유지 기간, 수준 2 의 재확인 시간(기본 8시간)과 쉬는 시간(기본 30분)을 바꿉니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy" decoding="async"></div></figure>
-<h4 style="margin:24px 0 8px;font-size:1.0625rem">메일, 체험 계정, 방문 기록</h4>
-<p><strong>메일</strong>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다. <strong>체험 계정</strong>은 데모 사이트용이고 실제 교인 자료가 있는 사이트에서는 켜지 않습니다. <strong>방문 기록</strong>에는 통계 스크립트(.js) 주소를 적으며 비워 두면 아무것도 불러오지 않습니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy" decoding="async"></div></figure>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-demo.webp" alt="체험 계정 설정" width="1600" height="506" loading="lazy" decoding="async"></div></figure>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-stats.webp" alt="방문 기록 스크립트 설정" width="1600" height="408" loading="lazy" decoding="async"></div></figure>
+  <!-- ======================================================= raju-board -->
+  <div class="part board" id="board"><span class="tile board"><svg class="i" aria-hidden="true"><use href="#i-newspaper"/></svg></span><div><h2>raju-board 매뉴얼</h2><p>게시판·갤러리. 버전 0.1.0 기준. raju-auth 를 먼저 설치하세요</p></div></div>
 
-<h3 id="a5">기록</h3>
-<p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다. 누가 무엇을 했는지 확인할 때 봅니다.</p>
-<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/log</span></div><img src="assets/shots/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy" decoding="async"></div></figure>
-</section>
+  <section id="board-install">
+    <h2 class="s">설치 <span class="tag board">raju-board</span></h2>
+    <ol class="steps board">
+      <li><b>내려받기</b><p><a href="https://github.com/byraju-hub/raju-board/releases" rel="noopener">Releases</a> 에서 <code>raju-board-버전.zip</code> 을 받아 풉니다. 관리 화면까지 만들어져 있고, 풀면 나오는 <code>board</code> 폴더가 서버에 올릴 폴더입니다.</p></li>
+      <li><b>올리기</b><p><code>board</code> 폴더의 내용을 사이트의 <code>/board</code> 에 올리고 <code>/board/data</code> 에 쓰기 권한(707)을 줍니다. 사진과 첨부를 둘 <code>attach</code> 폴더는 설치 화면이 사이트 폴더 옆에 만들어 줍니다. 쓰기 권한이 없으면 직접 만들어 권한을 주세요.</p>
+        <pre><code>board/
+  index.php  api/  admin/  install/  lib/  views/  assets/  migrations/
+  data/      <span class="c"># 쓰기 권한 707. 설치하면 config.php 가 생깁니다</span></code></pre></li>
+      <li><b>설치 화면</b><p><code>https://사이트/board/install/</code> 을 열고 위에서부터 채웁니다.</p>
+        <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/install/</span></div><img src="img/board/i-board-1.webp" width="1100" height="1972" alt="raju-board 설치 화면. 환경 점검, 설치 열쇠, 데이터베이스, raju-auth, 올린 파일, 사이트" loading="lazy"></div></figure>
+        <table>
+          <tr><th>환경 점검</th><td>체크 표시가 모두 있어야 합니다. 빠진 확장은 호스팅 관리 화면의 PHP 설정에서 켜거나 고객센터에 요청합니다.</td></tr>
+          <tr><th>설치 열쇠</th><td>FTP 로 <code>board/data/install-key.txt</code> 를 열어 안의 글자를 넣습니다.</td></tr>
+          <tr><th>데이터베이스</th><td><b>raju-auth 와 같은 데이터베이스</b>의 접속 정보.</td></tr>
+          <tr><th>raju-auth</th><td>표 앞글자(기본 <code>au_</code>)와 주소(기본 <code>/auth</code>). raju-auth 를 찾지 못하면 설치하지 않습니다.</td></tr>
+          <tr><th>올린 파일</th><td>저장 폴더는 <b>board 폴더 밖</b>이어야 합니다. 웹 주소는 보통 <code>/attach</code> 입니다.</td></tr>
+          <tr><th>사이트</th><td>이름은 나중에 [설정]에서 바꿀 수 있습니다. 「기본 게시판 만들기」를 켜 두면 공지, 사진, 영상, 자료실을 만듭니다.</td></tr>
+        </table></li>
+      <li><b>설치 끝</b><p>표(<code>rb_</code>)를 만들고, raju-auth 에 「게시판」 프로그램으로 등록하고, <code>attach</code> 폴더와 보호 파일을 만듭니다.</p>
+        <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/install/</span></div><img src="img/board/i-board-2.webp" width="1100" height="400" alt="설치를 마쳤습니다 화면" loading="lazy"></div></figure></li>
+      <li><b>관리 화면 열기</b><p><code>https://사이트/board/admin/</code> 을 열면 raju-auth 로그인으로 갔다가 돌아옵니다. 관리 화면은 보안 수준 2 라서 최근에 비밀번호를 확인하지 않았으면 한 번 더 묻습니다.</p></li>
+    </ol>
+    <h3>설치가 잘 됐는지 확인</h3>
+    <ul>
+      <li><code>/board/</code> 에 게시판 목록이 보이는가</li>
+      <li>글을 하나 게시하고, 로그아웃한 브라우저에서도 보이는가</li>
+      <li>사진을 올려 목록과 글에 나오는가</li>
+      <li><code>/board/data/config.php</code> 와 <code>/board/lib/db.php</code> 가 403 으로 막히는가 (열리면 .htaccess 가 적용되지 않은 것입니다)</li>
+    </ul>
+  </section>
 
-<section id="level">
-<h2>보안 수준</h2>
-<p>프로그램마다, 프로그램 안의 작업마다 필요한 수준을 정합니다.</p>
-<div class="tbl-wrap"><table>
-<thead><tr><th>수준</th><th>이름</th><th>동작</th></tr></thead>
-<tbody>
-<tr><td class="num">1</td><td>기본</td><td>로그인만 되어 있으면 됩니다. 로그인 유지(30일)가 적용됩니다.</td></tr>
-<tr><td class="num">2</td><td>최근 확인</td><td>최근 8시간 안에 비밀번호를 입력했어야 하고, 30분 동안 쓰지 않으면 다시 묻습니다.</td></tr>
-<tr><td class="num">3</td><td>인증 앱</td><td>아직 준비 중이라 지금은 2와 같게 동작합니다.</td></tr>
-</tbody></table></div>
-<p>수준을 채우지 못하면 비밀번호 재확인 화면이 나옵니다. 관리 화면은 수준 2 입니다.</p>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/login?level=2</span></div><img src="assets/shots/reauth.webp" alt="비밀번호 재확인 화면" width="1600" height="790" loading="lazy" decoding="async"></div></figure>
-</section>
+  <section id="board-first">
+    <h2 class="s">처음 설정 <span class="tag board">raju-board</span></h2>
+    <p>관리 화면 위쪽의 [설정]에서 사이트에 맞게 정하고 맨 아래 [저장]을 누릅니다.</p>
+    <figure class="shot narrow"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/settings</span></div><img src="img/board/a-settings.webp" width="1360" height="2389" alt="설정 화면 전체. 일반, 포인트 색, 글꼴, 저장 공간과 올리기, 사진" loading="lazy"></div></figure>
+    <table>
+      <tr><th>일반</th><td><b>사이트 이름</b>은 게시판 화면의 제목 끝과 카카오톡 미리보기에 쓰입니다. <b>휴지통 보관 기간</b>(기본 30일)이 지난 글은 사진·첨부와 함께 저절로 지워집니다.</td></tr>
+      <tr><th>포인트 색</th><td>버튼, 상단 고정 표시, 지금 보는 메뉴와 쪽 번호에 쓰는 색 하나입니다. 밝은 색이면 글자로 쓸 때 저절로 조금 어둡게 바꿉니다.</td></tr>
+      <tr><th>글꼴</th><td>방문자 화면과 편집기 본문의 글꼴. 「기기 기본 글꼴」과 「사이트 글꼴 따르기」는 아무것도 내려받지 않습니다. 그 밖에 SIL 오픈 폰트 여덟 가지가 있습니다.</td></tr>
+      <tr><th>저장 공간과 올리기</th><td><b>전체 저장 공간</b>이 차면 올리기를 막습니다. <b>한 파일 최대 크기</b>는 서버 PHP 설정과 비교해 작은 값이 실제 한도로 표시됩니다. php, html, svg, js 같은 형식은 첨부 형식에 넣을 수 없습니다.</td></tr>
+      <tr><th>사진</th><td>보기용·목록용 긴 변과 화질. 바꾼 값은 앞으로 올리는 사진부터 적용됩니다.</td></tr>
+      <tr><th>다른 사이트 사진</th><td>끄면 이 게시판에 올린 사진만 본문에 남습니다. 다른 사이트의 사진은 그 사이트가 지우면 글에서도 사라집니다.</td></tr>
+    </table>
+  </section>
 
-<section id="update">
-<h2>새 버전으로 올리기</h2>
-<ol>
-<li>새 버전의 <code>server/</code> 파일을 서버의 <code>/auth</code> 에 <strong>덮어씁니다. <code>data/</code> 폴더는 그대로</strong> 둡니다(설정과 로그가 들어 있습니다).</li>
-<li>데이터베이스 구조가 바뀐 버전이면 로그인과 <code>/auth/update</code> 외에는 잠시 열리지 않습니다. 최고관리자가 로그인합니다.</li>
-<li><strong>새 버전 적용</strong>을 누릅니다. 여러 번 눌러도 안전하고, 자료는 지워지지 않습니다.</li>
-</ol>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/update</span></div><img src="assets/shots/update.webp" alt="새 버전 적용 안내 화면" width="1600" height="611" loading="lazy" decoding="async"></div></figure>
-<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/update</span></div><img src="assets/shots/update-done.webp" alt="새 버전 적용이 끝난 화면" width="1600" height="631" loading="lazy" decoding="async"></div></figure>
-<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>구조 변경이 없는 버전은 저절로 맞춰지니 이 화면이 나오지 않습니다. 올리기 전에 DB 백업을 해 두면 가장 안전합니다.</p></div></div>
-</section>
+  <section id="boards">
+    <h2 class="s">게시판 만들기 <span class="tag board">raju-board</span></h2>
+    <p>위쪽 메뉴의 [게시판]에서 만들고 고칩니다. 게시판 관리자(raju-auth 의 최고관리자와 「게시판」 책임자)만 할 수 있습니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/boards</span></div><img src="img/board/a-boards.webp" width="1360" height="860" alt="게시판 목록. 이름, 종류, 읽기, 글 수, 순서" loading="lazy"></div></figure>
+    <h3>기본 설정</h3>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/boards/1</span></div><img src="img/board/a-board-edit.webp" width="1360" height="1850" alt="게시판 설정 화면. 기본 설정과 역할" loading="lazy"></div></figure>
+    <table>
+      <tr><th>이름·주소</th><td>주소는 영문 소문자로 시작하고 영문·숫자·<code>-</code> 만 씁니다. <code>notice</code> 면 <code>/board/notice</code> 로 열립니다.</td></tr>
+      <tr><th>종류</th><td>일반(글과 본문 사진), 갤러리(사진 여러 장, 바둑판 목록), 영상(유튜브), 자료실(첨부파일 중심). <b>글이 있으면(휴지통 포함) 종류를 바꿀 수 없습니다.</b></td></tr>
+      <tr><th>설명·아이콘</th><td>게시판 목록과 제목 아래에 보입니다.</td></tr>
+      <tr><th>쪽당 글 수·순서</th><td>목록 한 쪽의 글 수와 게시판 목록의 순서(작을수록 앞).</td></tr>
+      <tr><th>표시</th><td>사용함을 끄면 방문자에게 숨깁니다. 글쓴이와 조회수는 감출 수 있습니다.</td></tr>
+      <tr><th>지우기</th><td>글이 하나라도 남아 있으면(휴지통 포함) 지울 수 없습니다.</td></tr>
+    </table>
+    <h3>읽기 권한</h3>
+    <table>
+      <tr><th>누구나</th><td>로그인하지 않은 방문자도 읽습니다. 메인 화면 최근 글, 사이트맵, RSS 에도 들어갑니다.</td></tr>
+      <tr><th>로그인한 회원</th><td>raju-auth 에 로그인한 사람이면 누구나.</td></tr>
+      <tr><th>교인 확인 회원</th><td>raju-auth 에서 교인 확인을 받은 회원만.</td></tr>
+      <tr><th>지정한 사람만</th><td>역할(열람자 이상)을 준 사람만 읽는 비공개 게시판.</td></tr>
+    </table>
+    <h3>역할과 사람 더하기</h3>
+    <table>
+      <tr><th>편집자</th><td>그 게시판의 모든 글을 고치고, 상단 고정, 완전히 지우기, 글쓴이 이름 바꾸기를 합니다.</td></tr>
+      <tr><th>작성자</th><td>글을 쓰고 자기 글을 고칩니다.</td></tr>
+      <tr><th>열람자</th><td>「지정한 사람만」 게시판을 읽습니다.</td></tr>
+    </table>
+    <ul>
+      <li><b>사람 더하기</b>: 이름이나 아이디로 찾아 역할을 고릅니다. 게시판에 한 번 이상 들어온 사람만 찾을 수 있습니다.</li>
+      <li><b>초대 링크</b>: 처음 오는 사람에게는 역할, 기한, 인원을 정해 링크를 만들어 보냅니다. 링크로 raju-auth 에 가입하거나 로그인하면 역할을 받습니다. 초대 링크로 들어온 계정은 교인 확인도 함께 되니 교인에게만 보내세요.</li>
+    </ul>
+  </section>
 
-<section id="connect">
-<h2>프로그램 연결</h2>
-<p>새 프로그램은 연결 파일 <code>server/client/raju-auth-client.php</code>(MIT)를 복사해 씁니다. 프로그램이 할 일은 세 가지입니다.</p>
-<ol>
-<li>설치할 때 <code>RajuAuthClient::register()</code> 로 자신을 등록합니다.</li>
-<li>로그인이 필요하면 <code>/auth/login?app=코드</code> 로 보냅니다.</li>
-<li>돌아온 입장권을 확인하고, 이후 요청마다 세션이 살아 있는지 봅니다.</li>
-</ol>
-<p>자세한 규칙과 예제는 저장소의 <a href="https://github.com/byraju-hub/raju-auth/blob/main/docs/CONNECTING.md" rel="noopener">docs/CONNECTING.md</a> 에 있습니다.</p>
-</section>
+  <section id="writing">
+    <h2 class="s">글쓰기 <span class="tag board">raju-board</span></h2>
+    <p>관리 화면의 [새 글]이나 사이트 게시판 목록의 [글쓰기]로 씁니다. 두 곳에서 같은 편집기가 열립니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/p/12</span></div><img src="img/board/a-editor.webp" width="1360" height="860" alt="글 고치기 화면. 왼쪽에 제목과 편집기, 오른쪽에 저장과 게시 설정" loading="lazy"></div></figure>
+    <h3>본문</h3>
+    <ul>
+      <li>문단 모양, 굵게, 기울임, 밑줄, 취소선, 정렬, 글머리·번호 목록, 인용, 구분선, 링크</li>
+      <li>사진 넣기(붙여 넣기와 끌어다 놓기도 됩니다), 유튜브 넣기</li>
+    </ul>
+    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div><b>한글·워드에서 복사할 때</b> 붙여 넣은 사진은 저장되지 않습니다. 저장할 때 몇 장이 빠졌는지 알려 주니 사진은 [사진 넣기]로 올려 주세요.</div></div>
+    <h3>오른쪽 칸</h3>
+    <table>
+      <tr><th>게시하기·저장</th><td>새 글은 [게시하기]와 [임시 저장]. 게시한 글은 [저장]과 [게시 내리기](임시 저장으로 돌아가 방문자에게 숨김).</td></tr>
+      <tr><th>미리 보기</th><td>방문자 화면에서 어떻게 보일지 먼저 봅니다.</td></tr>
+      <tr><th>예약 게시</th><td>시각을 정하면 그때까지 숨겼다가 저절로 엽니다.</td></tr>
+      <tr><th>상단 고정</th><td>편집자만. 기한을 정하면 그날까지만 고정됩니다.</td></tr>
+      <tr><th>글쓴이 이름</th><td>편집자는 「교육부」처럼 바꿔 올릴 수 있습니다.</td></tr>
+      <tr><th>휴지통으로</th><td>아무것도 쓰지 않은 글이면 「빈 글 지우기」로 바뀝니다.</td></tr>
+    </table>
+    <h3>저절로 저장과 보호</h3>
+    <ul>
+      <li>임시 저장 글은 고치는 대로 저절로 저장됩니다.</li>
+      <li>저장하지 못한 내용은 브라우저에 남았다가, 다시 열면 되살릴지 묻습니다.</li>
+      <li>다른 창이나 다른 사람이 먼저 저장했으면 덮어쓰지 않고 알려 줍니다.</li>
+      <li>아무것도 쓰지 않고 나온 새 글은 저절로 지워집니다.</li>
+    </ul>
+    <h3>갤러리, 영상, 자료실</h3>
+    <p><b>갤러리</b>는 [사진 올리기]로 여러 장을 고르고, 사진마다 설명을 적고, 순서를 바꾸고, 하나를 [대표로] 정합니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/p/20</span></div><img src="img/board/a-editor-gallery.webp" width="1360" height="1623" alt="갤러리 글 고치기 화면. 사진 네 장과 설명, 대표 사진" loading="lazy"></div></figure>
+    <p><b>영상</b>은 유튜브 주소를 붙여 넣으면 제목을 채웁니다(가져오지 못하면 직접 적습니다). 방문자에게는 youtube-nocookie 로 보여 줍니다. <b>첨부파일</b>은 어느 종류의 글에든 [파일 첨부]로 붙이고, 허용한 형식과 크기만 올라갑니다.</p>
+    <h3>사이트 안에서 쓰기</h3>
+    <p>사이트 게시판의 [글쓰기]를 누르면 사이트 머리글·바닥글 안에서 같은 편집기가 열립니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/notice/write/12</span></div><img src="img/board/v-write.webp" width="1280" height="900" alt="사이트 머리글 아래에 열린 글 고치기 화면" loading="lazy"></div></figure>
+  </section>
 
-<section id="trouble">
-<h2>문제가 생기면</h2>
-<details><summary>설치 확인 코드를 모르겠습니다</summary><div><p>설치 화면을 한 번 열면 서버의 <code>/auth/data/install-code.txt</code> 에 코드가 만들어집니다. FTP 로 열어 12자리를 입력하세요. 파일이 없으면 <code>data</code> 폴더의 쓰기 권한(707)을 확인하세요.</p></div></details>
-<details><summary>로그인하면 새 버전을 마무리하라고 나옵니다</summary><div><p>파일을 덮어쓴 뒤 데이터베이스 구조가 바뀐 버전입니다. 최고관리자로 로그인해 <code>/auth/update</code> 에서 <strong>새 버전 적용</strong>을 누르세요.</p></div></details>
-<details><summary>비밀번호를 잊었습니다</summary><div><p>메일이 켜져 있으면 로그인 화면의 "비밀번호를 잊었어요"로 재설정 링크를 받습니다. 꺼져 있으면 계정 담당이나 최고관리자에게 임시 비밀번호를 요청하세요.</p></div></details>
-<details><summary>비밀번호를 여러 번 틀려서 로그인이 막혔습니다</summary><div><p>같은 아이디를 같은 곳에서 5번 틀리면 15분 동안 막힙니다. 시간이 지나면 풀립니다. 급하면 담당자에게 임시 비밀번호를 요청하세요.</p></div></details>
-<details><summary>프로그램이 열리지 않고 로그인으로만 돌아갑니다</summary><div><p>그 프로그램의 사용 허가가 있는지, 정지되지 않았는지 계정 화면에서 확인하세요. 보안 수준 2 라면 비밀번호 재확인이 필요합니다.</p></div></details>
-<details><summary>메일 링크가 엉뚱한 주소로 갑니다</summary><div><p>사이트 설정의 <strong>사이트 주소</strong>를 확인하세요. 메일 링크는 요청에 실려 온 주소가 아니라 이 설정만 씁니다.</p></div></details>
-<details><summary>한 번에 모든 기기에서 로그아웃시키려면</summary><div><p>내 정보의 <strong>다른 기기 로그아웃</strong>을 쓰거나, 관리자가 임시 비밀번호를 발급하면 그 계정의 모든 로그인이 끝납니다.</p></div></details>
-</section>
-</article></div></main><footer class="foot"><div class="wrap foot-in">
-  <p>raju-auth · 본체 GNU AGPL-3.0, 연결 파일 MIT</p>
-  <p><a href="index.html">소개</a> · <a href="manual.html">매뉴얼</a> · <a href="https://github.com/byraju-hub/raju-auth" rel="noopener">GitHub</a></p>
-</div></footer>
+  <section id="manage">
+    <h2 class="s">글 관리와 휴지통 <span class="tag board">raju-board</span></h2>
+    <p>위쪽 메뉴의 [글]에서 모든 글을 모아 봅니다. 게시판 관리자는 모든 글을, 그 밖의 사람은 권한이 있는 게시판의 글을 봅니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/</span></div><img src="img/board/a-posts.webp" width="1360" height="860" alt="모든 글 목록. 예약, 임시 저장 표시와 상단 고정 표시" loading="lazy"></div></figure>
+    <ul>
+      <li>게시판을 고르고, 탭으로 전체·게시됨·예약·임시 저장·휴지통을 나눠 보고, 제목이나 글쓴이로 찾습니다.</li>
+      <li>[새 글]을 누르면 쓸 게시판을 고릅니다.</li>
+    </ul>
+    <h3>휴지통</h3>
+    <p>지운 글은 휴지통으로 가고, 보관 기간(기본 30일)이 지나면 사진·첨부와 함께 저절로 지워집니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/</span></div><img src="img/board/a-trash.webp" width="1360" height="860" alt="휴지통 탭에서 두 글을 골라 되살리기와 완전히 지우기 버튼이 나온 화면" loading="lazy"></div></figure>
+    <ul>
+      <li><b>되살리기</b>: 지우기 전 상태(게시 또는 임시 저장)로 돌아옵니다.</li>
+      <li><b>완전히 지우기</b>: 되돌릴 수 없습니다. 편집자 이상만 할 수 있습니다.</li>
+      <li><b>여러 글 한꺼번에</b>: 왼쪽 상자로 고르면 위에 일괄 버튼이 나옵니다.</li>
+      <li><b>휴지통 비우기</b>: 게시판 관리자는 아무것도 고르지 않았을 때 전부 지울 수 있습니다.</li>
+    </ul>
+    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>휴지통에 있는 글은 고치거나 파일을 올릴 수 없습니다. 되살린 뒤에 고치세요.</div></div>
+  </section>
+
+  <section id="visitor">
+    <h2 class="s">방문자 화면 <span class="tag board">raju-board</span></h2>
+    <p>방문자 화면은 사이트의 머리글·메뉴·바닥글 안에서 열리고, 게시판 종류마다 목록 모양이 다릅니다.</p>
+    <div class="pair2">
+      <figure class="shot"><div class="window"><img src="img/board/v-list.webp" width="1280" height="800" alt="일반 게시판 목록" loading="lazy"></div><figcaption>일반. 상단 고정 글이 맨 위에 옵니다.</figcaption></figure>
+      <figure class="shot"><div class="window"><img src="img/board/v-gallery.webp" width="1280" height="800" alt="갤러리 목록" loading="lazy"></div><figcaption>갤러리. 대표 사진이 바둑판으로 놓입니다.</figcaption></figure>
+      <figure class="shot"><div class="window"><img src="img/board/v-video.webp" width="1280" height="800" alt="영상 게시판 목록" loading="lazy"></div><figcaption>영상. 영상의 대표 그림이 놓입니다.</figcaption></figure>
+      <figure class="shot"><div class="window"><img src="img/board/v-files.webp" width="1280" height="800" alt="자료실 목록" loading="lazy"></div><figcaption>자료실. 제목과 날짜 중심입니다.</figcaption></figure>
+    </div>
+    <h3>글 보기</h3>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/notice/1</span></div><img src="img/board/v-post.webp" width="1280" height="1200" alt="글 보기 화면" loading="lazy"></div></figure>
+    <p>제목 아래에 글쓴이, 게시 시각, 조회수가 보이고, 글 아래에 첨부파일, 이전 글·다음 글, [목록], 권한이 있으면 [고치기]가 있습니다.</p>
+    <h3>휴대폰에서</h3>
+    <div class="phones3">
+      <div class="phone"><img src="img/board/m-list.webp" width="390" height="844" alt="휴대폰에서 본 글 목록" loading="lazy"></div>
+      <div class="phone"><img src="img/board/m-gallery.webp" width="390" height="844" alt="휴대폰에서 본 갤러리" loading="lazy"></div>
+      <div class="phone"><img src="img/board/m-admin.webp" width="390" height="844" alt="휴대폰에서 본 관리 화면" loading="lazy"></div>
+    </div>
+    <h3>공유와 검색</h3>
+    <ul>
+      <li><b>카카오톡·SNS 미리보기</b>: 글 주소를 보내면 제목, 요약, 대표 사진이 나옵니다.</li>
+      <li><b>사이트맵</b>: <code>/board/sitemap.xml</code> 에 공개 게시판과 글이 들어 있습니다.</li>
+      <li><b>RSS</b>: 공개 게시판마다 <code>/board/{게시판}/feed</code>.</li>
+    </ul>
+  </section>
+
+  <section id="files">
+    <h2 class="s">사진과 파일 <span class="tag board">raju-board</span></h2>
+    <ol>
+      <li>브라우저가 올리기 전에 긴 변 2560px 로 먼저 줄입니다.</li>
+      <li>서버가 <b>보기용(기본 1920px)</b>과 <b>목록용(기본 480px)</b> WebP 두 장으로 만들고 원본은 남기지 않습니다.</li>
+      <li>사진의 회전 정보는 반영하고 <b>촬영 위치 정보는 지웁니다.</b></li>
+    </ol>
+    <table>
+      <tr><th><code>attach/pub</code></th><td>공개 게시판에서 게시한(또는 예약한) 글의 사진. 주소로 바로 열립니다.</td></tr>
+      <tr><th><code>attach/prv</code></th><td>그 밖의 모든 파일: 임시 저장·휴지통 글의 사진, 비공개 게시판의 사진, 모든 첨부파일. 권한을 확인한 뒤 <code>/board/file/번호</code> 로 내려줍니다.</td></tr>
+    </table>
+    <p>글을 게시하거나, 내리거나, 지우거나, 되살리면 사진도 맞는 구역으로 저절로 옮겨집니다. 본문은 허용한 HTML 만 남기고 스크립트와 외부 iframe 은 지웁니다.</p>
+  </section>
+
+  <section id="storage">
+    <h2 class="s">저장공간과 기록 <span class="tag board">raju-board</span></h2>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/storage</span></div><img src="img/board/a-storage.webp" width="1360" height="860" alt="저장공간 화면" loading="lazy"></div></figure>
+    <ul>
+      <li><b>사용량</b>: 전체, 종류별, 게시판별 크기. 80%, 95% 에서 경고가 뜨고 98% 가 되면 올리기를 막습니다.</li>
+      <li><b>큰 파일</b>: 큰 순서로 보면서 필요 없는 파일을 지웁니다.</li>
+      <li><b>정리</b>: 본문에서 쓰지 않는 사진, 기록 없는 파일, 파일 없는 기록을 [찾기]로 찾습니다. 찾기만 하고 바로 지우지 않으며, 지우기 직전에 서버가 다시 확인합니다.</li>
+    </ul>
+    <p>[기록]에서 게시판 만들기·고치기·지우기, 역할 변경, 초대 링크, 글 지우기·되살리기·완전히 지우기를 누가 언제 했는지 봅니다.</p>
+    <figure class="shot"><div class="window"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">hanbit.example/board/admin/#/log</span></div><img src="img/board/a-log.webp" width="1360" height="860" alt="관리 기록 화면" loading="lazy"></div></figure>
+  </section>
+
+  <section id="site">
+    <h2 class="s">사이트에 붙이기 <span class="tag board">raju-board</span></h2>
+    <p>사이트를 만든 사람이 한 번 해 두면 됩니다.</p>
+    <h3>주소</h3>
+    <table>
+      <tr><th><code>/board/</code></th><td>게시판 목록</td></tr>
+      <tr><th><code>/board/{게시판}</code></th><td>글 목록 (<code>?q=</code> 찾기, <code>?page=</code> 쪽)</td></tr>
+      <tr><th><code>/board/{게시판}/{번호}</code></th><td>글 보기</td></tr>
+      <tr><th><code>/board/{게시판}/write</code></th><td>글쓰기. 고치기는 <code>/write/{번호}</code></td></tr>
+      <tr><th><code>/board/admin/</code></th><td>관리 화면</td></tr>
+    </table>
+    <h3>화면 틀 연결</h3>
+    <p><code>board/data/config.php</code> 의 <code>layout</code> 에 사이트의 틀 파일을 적습니다(사이트 폴더 기준). 본보기는 <code>board/views/layout.php</code> 입니다.</p>
+    <pre><code>'layout' =&gt; 'theme/board-layout.php',</code></pre>
+    <table>
+      <tr><th><code>$rb_title</code></th><td>문서 제목</td></tr>
+      <tr><th><code>$rb_head</code></th><td><code>&lt;head&gt;</code> 에 넣을 것(설명, 미리보기 태그, 게시판 CSS, 포인트 색)</td></tr>
+      <tr><th><code>$rb_content</code></th><td>본문 HTML</td></tr>
+      <tr><th><code>$rb_auth</code></th><td>로그인 / ○○○님·로그아웃 조각</td></tr>
+      <tr><th><code>$rb_user</code> 외</th><td><code>$rb_boards</code>, <code>$rb_board</code>: 로그인한 사람, 읽을 수 있는 게시판, 지금 게시판</td></tr>
+      <tr><th><code>$rb_mode</code></th><td><code>''</code> 또는 <code>'write'</code>(글쓰기·고치기 화면)</td></tr>
+    </table>
+    <h3>포인트 색과 글꼴을 CSS 로</h3>
+    <pre><code>:root {
+  --rb-accent: #1d5b8f;
+  --rb-accent-text: #164a75;
+  --rb-font: "Pretendard", sans-serif;
+}</code></pre>
+    <h3>메인 화면에 최근 글 넣기</h3>
+    <pre><code>&lt;?php
+require $_SERVER['DOCUMENT_ROOT'] . '/board/embed.php';
+
+foreach (rb_latest('notice', 5) as $p) {
+    // $p['title'], $p['url'], $p['date'], $p['thumb']
+}
+foreach (rb_latest_photos('gallery', 8) as $p) {
+    // $p['thumb']
+}</code></pre>
+    <p>공개 게시판의 게시된 글만 돌려줍니다. 다른 함수는 <code>RajuBoard</code> 이름공간에 있어 사이트 함수와 겹치지 않습니다.</p>
+  </section>
+
+  <section id="board-update">
+    <h2 class="s">새 버전 올리기 <span class="tag board">raju-board</span></h2>
+    <p>새 버전이 나오면 게시판 관리 화면 위에 알림이 뜹니다(관리자에게만).</p>
+    <ol class="steps board">
+      <li><b>백업</b><p>데이터베이스, <code>attach</code> 폴더, <code>board/data/config.php</code> 를 내려받아 둡니다.</p></li>
+      <li><b>덮어쓰기</b><p>새 파일을 <code>/board</code> 에 덮어씁니다. <b>data 폴더는 남깁니다.</b> <code>admin</code> 폴더까지 빠짐없이 올립니다.</p></li>
+      <li><b>갱신 화면 열기</b><p>게시판 관리자로 로그인한 채 <code>/board/install/</code> 을 한 번 엽니다. 표 변경을 적용하고 raju-auth 에 새 버전을 알립니다.</p></li>
+    </ol>
+    <div class="note warn"><svg class="i" aria-hidden="true"><use href="#i-triangle-alert"/></svg><div>표 변경이 있는 버전은 이 화면을 열기 전까지 글 저장이나 찾기가 되지 않을 수 있습니다. 파일을 올린 뒤 바로 열어 주세요. raju-auth 에도 새 버전이 있으면 raju-auth 를 먼저 올립니다.</div></div>
+  </section>
+
+  <!-- ======================================================= 문제 해결 -->
+  <div class="part help" id="trouble"><span class="tile plain"><svg class="i" aria-hidden="true"><use href="#i-life-buoy"/></svg></span><div><h2>문제 해결</h2><p>질문을 누르면 펼쳐집니다</p></div></div>
+
+  <section id="trouble-auth">
+    <h2 class="s">로그인 문제 <span class="tag auth">raju-auth</span></h2>
+    <div class="qas">
+      <details class="qa"><summary>설치 확인 코드를 모르겠습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>설치 화면을 한 번 열면 <code>/auth/data/install-code.txt</code> 에 코드가 만들어집니다. 파일이 없으면 <code>data</code> 폴더의 쓰기 권한(707)을 확인하세요.</p></div></details>
+      <details class="qa"><summary>로그인하면 새 버전을 마무리하라고 나옵니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>데이터베이스 구조가 바뀐 버전입니다. 최고관리자로 로그인해 <code>/auth/update</code> 에서 <b>새 버전 적용</b>을 누르세요.</p></div></details>
+      <details class="qa"><summary>비밀번호를 잊었습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>메일이 켜져 있으면 로그인 화면의 "비밀번호를 잊었어요"로 재설정 링크를 받습니다. 꺼져 있으면 계정 담당이나 최고관리자에게 임시 비밀번호를 요청하세요.</p></div></details>
+      <details class="qa"><summary>비밀번호를 여러 번 틀려서 막혔습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>같은 아이디를 같은 곳에서 5번 틀리면 15분 동안 막히고, 시간이 지나면 풀립니다.</p></div></details>
+      <details class="qa"><summary>프로그램이 열리지 않고 로그인으로만 돌아갑니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>그 프로그램의 사용 허가가 있는지, 정지되지 않았는지 계정 화면에서 확인하세요. 보안 수준 2 라면 비밀번호 재확인이 필요합니다. 계속 반복되면 브라우저가 쿠키를 막고 있지 않은지, 사이트 주소가 http 와 https 로 섞여 쓰이지 않는지 보세요.</p></div></details>
+      <details class="qa"><summary>메일 링크가 엉뚱한 주소로 갑니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>사이트 설정의 <b>사이트 주소</b>를 확인하세요. 메일 링크는 이 설정만 씁니다.</p></div></details>
+      <details class="qa"><summary>모든 기기에서 한 번에 로그아웃시키려면<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>내 정보의 <b>다른 기기 로그아웃</b>을 쓰거나, 관리자가 임시 비밀번호를 발급하면 그 계정의 모든 로그인이 끝납니다.</p></div></details>
+    </div>
+  </section>
+
+  <section id="trouble-board">
+    <h2 class="s">게시판 문제 <span class="tag board">raju-board</span></h2>
+    <div class="qas">
+      <details class="qa"><summary>설치 화면이 404 나 403 으로 나옵니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p><code>board/.htaccess</code> 가 올라가지 않았거나 mod_rewrite 가 꺼져 있을 수 있습니다. FTP 프로그램에서 숨김 파일 보기를 켜고 확인하세요.</p></div></details>
+      <details class="qa"><summary>설치 열쇠를 어디서 보나요<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>FTP 로 <code>board/data/install-key.txt</code> 를 엽니다. 설치 화면을 한 번 열면 만들어지고, 설치가 끝나면 지워집니다.</p></div></details>
+      <details class="qa"><summary>「raju-auth 를 찾지 못했습니다」라고 나옵니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>raju-auth 가 먼저, <b>같은 데이터베이스</b>에 설치되어 있어야 합니다. 표 앞글자와 주소가 raju-auth 설치 때와 같은지 확인하세요.</p></div></details>
+      <details class="qa"><summary>파일 저장 폴더가 board 폴더 안이라며 거절합니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p><code>/home/계정/www/attach</code> 처럼 <code>board</code> 와 나란한 폴더를 적으세요.</p></div></details>
+      <details class="qa"><summary>관리 화면이 흰 화면이거나 일부만 나옵니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p><code>board/admin</code> 폴더의 파일이 다 올라가지 않았을 가능성이 큽니다. 같은 이유로 <code>lib</code> 파일이 빠지면 저장이 500 오류로 끝나기도 합니다.</p></div></details>
+      <details class="qa"><summary>사진이 올라가지 않습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>[설정]의 「한 파일 최대 크기」 아래에 실제로 올릴 수 있는 크기가 나옵니다. 호스팅의 <code>upload_max_filesize</code>, <code>post_max_size</code> 를 올리거나 사진을 줄이세요. 저장 공간이 98% 이상이어도 막힙니다.</p></div></details>
+      <details class="qa"><summary>글이 저장되지 않거나 찾기가 되지 않습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>새 버전을 올린 뒤 <code>/board/install/</code> 갱신 화면을 열지 않았을 수 있습니다.</p></div></details>
+      <details class="qa"><summary>임시 저장한 글의 사진이 다른 사람에게 안 보입니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>정상입니다. 게시하기 전의 사진은 권한을 확인한 뒤에만 내려갑니다.</p></div></details>
+      <details class="qa"><summary>유튜브 영상 제목이 비어 있습니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>서버에서 바깥으로 나가는 연결(curl)이 막혀 있으면 제목을 가져오지 못합니다. 직접 적어 주세요.</p></div></details>
+      <details class="qa"><summary>글을 쓸 수 없다고 나옵니다<svg class="i" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary><div><p>그 게시판의 작성자 이상 역할이 있어야 합니다. 관리자가 [게시판]에서 사람을 더하거나 초대 링크를 보내 주세요. raju-auth 에서 「게시판」 사용이 정지되어 있지 않은지도 확인하세요.</p></div></details>
+    </div>
+  </section>
+
+  <section id="license">
+    <h2 class="s">라이선스</h2>
+    <p>두 프로그램의 본체는 GNU AGPL-3.0 입니다. raju-auth 의 연결 파일(<code>raju-auth-client.php</code>)은 MIT, 아이콘은 Lucide 의 ISC 라이선스입니다. 소스: <a href="https://github.com/byraju-hub/raju-auth" rel="noopener">raju-auth</a>, <a href="https://github.com/byraju-hub/raju-board" rel="noopener">raju-board</a>.</p>
+  </section>
+</article>
+</div></main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div><a class="brand" href="./"><span class="mark" aria-hidden="true"><span class="a"><svg class="i" aria-hidden="true"><use href="#i-key-round"/></svg></span><span class="b"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span></span>raju<small>auth · board</small></a><p>교회 홈페이지를 위해 만든 통합 로그인과 게시판. 제작 byraju</p></div>
+    <div><b>읽을 곳</b><a href="./">소개</a><a href="#start">설치 순서</a><a href="#trouble">문제 해결</a></div>
+    <div><b>raju-auth</b><a href="https://github.com/byraju-hub/raju-auth" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">내려받기</a></div>
+    <div><b>raju-board</b><a href="https://github.com/byraju-hub/raju-board" rel="noopener">소스</a><a href="https://github.com/byraju-hub/raju-board/releases" rel="noopener">내려받기</a></div>
+  </div>
+  <div class="wrap foot-end">본체 GNU AGPL-3.0 · 로그인 연결 파일 MIT · 아이콘 Lucide(ISC)</div>
+</footer>
+
 <script src="assets/site.js" defer></script>
 </body>
 </html>

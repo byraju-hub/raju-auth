@@ -1,53 +1,62 @@
-// raju-auth 소개·매뉴얼: 코드 복사, 동작 방식 그림, 목차 표시. 외부로 아무것도 보내지 않습니다.
-(() => {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// raju-auth · raju-board 소개·매뉴얼 공통 스크립트
+(function () {
+  // 머리글: 내려가면 아래 줄을 보인다
+  var top = document.querySelector('.top');
+  function onTop() { if (top) top.classList.toggle('scrolled', window.scrollY > 8); }
+  window.addEventListener('scroll', onTop, { passive: true });
+  onTop();
 
-  // 코드 복사
-  document.querySelectorAll('.copy-btn').forEach((b) => {
-    b.addEventListener('click', async () => {
-      const code = b.parentElement.querySelector('pre')?.innerText ?? '';
-      try { await navigator.clipboard.writeText(code); b.textContent = '복사함'; } catch { b.textContent = '직접 선택해 복사'; }
-      setTimeout(() => (b.textContent = '복사'), 1600);
-    });
-  });
-
-  // 동작 방식: 1~4 단계. 화면에 처음 들어오면 한 번 저절로 보여 주고, 누르면 그 단계로 간다.
-  const flow = document.querySelector('.flow');
-  if (flow) {
-    const btns = [...flow.querySelectorAll('.steps button')];
-    let timer = null;
-    const show = (n) => {
-      flow.dataset.step = String(n);
-      flow.classList.remove('done');
-      btns.forEach((x, i) => (i + 1 === n ? x.setAttribute('aria-current', 'step') : x.removeAttribute('aria-current')));
-      if (n === 4 && !reduce) { clearTimeout(flow._d); flow._d = setTimeout(() => flow.classList.add('done'), 1500); }
+  // 첫 화면: 아래 작은 그림을 누르면 큰 화면을 바꾼다
+  var tabs = [].slice.call(document.querySelectorAll('.thumbs [role="tab"]'));
+  if (tabs.length) {
+    var shots = [].slice.call(document.querySelectorAll('#stage img'));
+    var url = document.getElementById('stage-url');
+    var cap = document.getElementById('stage-cap');
+    var pick = function (n, focus) {
+      tabs.forEach(function (t, i) {
+        var on = i === n;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        if (shots[i]) shots[i].classList.toggle('on', on);
+      });
+      url.textContent = tabs[n].dataset.url;
+      cap.innerHTML = tabs[n].dataset.cap;
+      if (focus) tabs[n].focus();
     };
-    const stop = () => { clearTimeout(timer); timer = null; };
-    btns.forEach((b, i) => b.addEventListener('click', () => { stop(); show(i + 1); }));
-    show(1);
-    if (!reduce && 'IntersectionObserver' in window) {
-      const io = new IntersectionObserver((es) => {
-        if (!es[0].isIntersecting) return;
-        io.disconnect();
-        let n = 1;
-        const next = () => { n += 1; if (n > 4) return; show(n); timer = setTimeout(next, 2200); };
-        timer = setTimeout(next, 1400);
-      }, { threshold: 0.6 });
-      io.observe(flow);
-    }
+    tabs.forEach(function (t, i) {
+      t.tabIndex = i === 0 ? 0 : -1;
+      t.addEventListener('click', function () { pick(i); });
+      t.addEventListener('keydown', function (e) {
+        var k = e.key, n = i;
+        if (k === 'ArrowRight') n = (i + 1) % tabs.length;
+        else if (k === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+        else if (k === 'Home') n = 0;
+        else if (k === 'End') n = tabs.length - 1;
+        else return;
+        e.preventDefault();
+        pick(n, true);
+      });
+    });
   }
 
-  // 목차: 지금 읽는 곳 표시
-  const links = [...document.querySelectorAll('.toc a[href^="#"]')];
-  if (links.length && 'IntersectionObserver' in window) {
-    const map = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => {
-        if (!e.isIntersecting) return;
-        links.forEach((a) => a.removeAttribute('aria-current'));
-        map.get(e.target.id)?.setAttribute('aria-current', 'true');
-      });
-    }, { rootMargin: '-20% 0px -70% 0px' });
-    map.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+  // 매뉴얼 목차: 지금 읽는 구역을 표시하고, 그 구역이 속한 묶음만 펼친다
+  var toc = document.getElementById('toc');
+  if (toc) {
+    var links = [].slice.call(toc.querySelectorAll('a[href^="#"]'));
+    var secs = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+    toc.classList.add('js');
+    var last = null;
+    var spy = function () {
+      var y = window.scrollY + 120, cur = 0;
+      secs.forEach(function (s, i) { if (s && s.getBoundingClientRect().top + window.scrollY <= y) cur = i; });
+      if (cur === last) return;
+      last = cur;
+      links.forEach(function (a, i) { a.classList.toggle('on', i === cur); });
+      var grp = links[cur].closest('.grp');
+      [].forEach.call(toc.querySelectorAll('.grp'), function (g) { g.classList.toggle('open', g === grp); });
+    };
+    window.addEventListener('scroll', spy, { passive: true });
+    window.addEventListener('resize', function () { last = null; spy(); });
+    spy();
   }
 })();
