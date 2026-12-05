@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>raju-auth 매뉴얼 · 설치부터 사용까지</title>
+<meta name="description" content="raju-auth 통합 로그인을 설치하고 가입, 로그인, 사용 허가, 사이트 설정, 새 버전 적용까지 화면과 함께 설명합니다.">
+<meta name="theme-color" content="#2f4a8a">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="index.html" aria-label="raju-auth 소개"><span class="mk"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>raju-auth</a>
+  <nav class="nav" aria-label="주 메뉴">
+    <a href="index.html#how">동작 방식</a>
+    <a href="index.html#security">보안</a>
+    <a href="index.html#install">설치</a>
+    <a class="keep" href="manual.html" aria-current="page">매뉴얼</a>
+    <a class="keep ext" href="https://github.com/byraju-hub/raju-auth" rel="noopener">GitHub</a>
+  </nav>
+</div></header>
+<main id="main"><div class="wrap doc"><nav class="toc" aria-label="목차"><p>목차</p><ol><li><a href="#intro">소개</a></li><li><a href="#need">준비물</a></li><li><a href="#install">설치</a></li><li><a href="#i1" class="sub">1. 파일 올리기</a></li><li><a href="#i2" class="sub">2. 설치 화면 열기</a></li><li><a href="#i3" class="sub">3. 환경과 데이터베이스</a></li><li><a href="#i4" class="sub">4. 사이트와 최고관리자</a></li><li><a href="#i5" class="sub">5. 설치 끝</a></li><li><a href="#first">처음 해 둘 일</a></li><li><a href="#users">방문자 사용법</a></li><li><a href="#u1" class="sub">가입</a></li><li><a href="#u2" class="sub">로그인</a></li><li><a href="#u3" class="sub">첫 화면과 내 정보</a></li><li><a href="#admin">관리자 사용법</a></li><li><a href="#a1" class="sub">계정과 교인 확인</a></li><li><a href="#a2" class="sub">프로그램 사용 허가</a></li><li><a href="#a3" class="sub">프로그램 설정</a></li><li><a href="#a4" class="sub">사이트 설정</a></li><li><a href="#a5" class="sub">기록</a></li><li><a href="#level">보안 수준</a></li><li><a href="#update">새 버전으로 올리기</a></li><li><a href="#connect">프로그램 연결</a></li><li><a href="#trouble">문제가 생기면</a></li></ol></nav><article class="article">
+<div class="title">
+  <p class="meta">버전 0.7.0 기준</p>
+  <h1 style="margin-top:8px">raju-auth 매뉴얼</h1>
+  <p class="lede">설치부터 가입, 사용 허가, 새 버전 적용까지. 이 화면들은 가짜 자료로 만든 시험 사이트(은혜교회)에서 찍은 것이라 실제 사람과 이름이 아닙니다.</p>
+</div>
+
+<section id="intro">
+<h2>소개</h2>
+<p>raju-auth 는 한 사이트에 설치한 여러 프로그램(교적, 재정, 부서, 게시판 …)이 함께 쓰는 로그인입니다. 사람은 계정 하나를 갖고, 프로그램마다 사용 허가를 따로 받습니다.</p>
+<ul>
+<li>로그인과 로그아웃은 한 곳에서 합니다. 계정을 정지하거나 비밀번호를 바꾸면 모든 프로그램에서 바로 끝납니다.</li>
+<li>교적 등급, 재정 역할 같은 세부 권한은 각 프로그램이 정합니다. raju-auth 는 "이 사람이 이 프로그램에 들어와도 되는가"만 답합니다.</li>
+<li>PHP 와 MariaDB(또는 MySQL)가 있는 웹호스팅에 파일을 올려 설치합니다. Composer 나 명령창이 필요 없습니다.</li>
+</ul>
+<div class="diagram" role="img" aria-label="프로그램이 로그인 화면으로 보내고, 입장권을 받아 열린다">
+  <div class="d"><b>프로그램</b><span>/cm /fm /dm</span></div>
+  <div class="a"><i>→</i>로그인하러</div>
+  <div class="d"><b>raju-auth</b><span>/auth</span></div>
+  <div class="a"><i>→</i>30초 입장권</div>
+  <div class="d"><b>프로그램</b><span>화면이 열림</span></div>
+</div>
+</section>
+
+<section id="need">
+<h2>준비물</h2>
+<div class="tbl-wrap"><table>
+<thead><tr><th>항목</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td>호스팅</td><td>PHP 8.1 이상, MariaDB 또는 MySQL, https(인증서). 카페24 같은 일반 웹호스팅이면 됩니다.</td></tr>
+<tr><td>PHP 확장</td><td><code>pdo_mysql</code>, <code>mbstring</code>, <code>json</code>, <code>openssl</code>. 설치 화면이 점검해 줍니다.</td></tr>
+<tr><td>파일 올리기</td><td>FTP 또는 SFTP 프로그램(FileZilla 등). 설치 확인 코드를 읽으려면 서버의 파일을 열 수 있어야 합니다.</td></tr>
+<tr><td>데이터베이스</td><td>호스팅에서 만든 DB 이름, 사용자, 비밀번호. 다른 raju 프로그램과 <strong>같은 DB</strong> 를 씁니다.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="install">
+<h2>설치</h2>
+<p>저장소의 <code>server/</code> 폴더가 곧 사이트의 <code>/auth</code> 폴더입니다. 아래 다섯 단계로 끝납니다.</p>
+
+<h3 id="i1" class="steps-h"><span class="sd">1</span>파일 올리기</h3>
+<p><a href="https://github.com/byraju-hub/raju-auth/releases" rel="noopener">GitHub</a> 에서 받은 <code>server/</code> 폴더의 <strong>안쪽 내용</strong>을 사이트의 <code>/auth</code> 폴더에 올립니다. 올린 뒤 <code>/auth/data</code> 폴더에 쓰기 권한(707)을 줍니다.</p>
+<div class="codewrap"><button type="button" class="copy-btn">복사</button><pre><code><span class="c"># 올린 뒤 서버의 모양</span>
+/auth/index.php
+/auth/pages/  /auth/lib/  /auth/client/
+/auth/migrations/  /auth/install/
+/auth/data/        <span class="c"># 쓰기 권한 707</span></code></pre></div>
+<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>설치 확인 코드는 <code>/auth/data/install-code.txt</code> 에 저절로 만들어집니다. 처음 설치 화면을 열면 생기니, 화면을 한 번 열어 본 뒤 FTP 로 이 파일을 열어 코드를 확인하세요.</p></div></div>
+
+<h3 id="i2" class="steps-h"><span class="sd">2</span>설치 화면 열기</h3>
+<p>브라우저에서 <code>https://사이트주소/auth/install/</code> 을 엽니다. 확인 코드 12자리를 입력해야 시작할 수 있습니다. 아무나 설치하지 못하게 하려는 장치입니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-1.webp" alt="설치 1단계 화면. 서버의 확인 코드를 입력하는 칸" width="1200" height="1825" loading="lazy" decoding="async"></div><figcaption>확인 코드와 환경 점검. 서버 파일에 적힌 코드를 입력합니다.</figcaption></figure>
+
+<h3 id="i3" class="steps-h"><span class="sd">3</span>환경과 데이터베이스</h3>
+<p>PHP 버전과 확장, 쓰기 권한을 점검한 뒤 DB 접속 정보를 입력합니다. 표 앞글자는 기본값 <code>au_</code> 를 그대로 쓰는 것을 권합니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-2.webp" alt="설치 2단계 화면. 환경 점검 결과와 데이터베이스 접속 정보 입력" width="1200" height="1955" loading="lazy" decoding="async"></div><figcaption>데이터베이스 접속 정보를 입력합니다.</figcaption></figure>
+
+<h3 id="i4" class="steps-h"><span class="sd">4</span>사이트와 최고관리자</h3>
+<p>사이트 종류(개인·교회·회사·기관·기타)와 이름, 사이트 주소를 정하고 첫 최고관리자 계정을 만듭니다. 종류에 따라 화면 문구가 달라집니다. 교회는 '교인', 나머지는 '구성원'입니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-3.webp" alt="설치 3단계 화면. 사이트 종류, 이름, 최고관리자 정보 입력" width="1200" height="2143" loading="lazy" decoding="async"></div><figcaption>사이트와 최고관리자. 비밀번호는 8자 이상, 72바이트 이하입니다.</figcaption></figure>
+<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>같은 DB 에 교적 프로그램이 이미 있으면 "교적 계정으로 시작"을 고를 수 있습니다. 교적 계정이 비밀번호째 옮겨지고 교적 최고관리자가 여기서도 최고관리자가 됩니다.</p></div></div>
+
+<h3 id="i5" class="steps-h"><span class="sd">5</span>설치 끝</h3>
+<p>설치가 끝나면 확인 코드 파일은 지워지고, 설치 화면은 아무것도 바꾸지 않습니다. 이제 로그인할 수 있습니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/install/</span></div><img src="assets/shots/install-4.webp" alt="설치 완료 화면" width="1200" height="1177" loading="lazy" decoding="async"></div><figcaption>설치가 끝난 화면.</figcaption></figure>
+</section>
+
+<section id="first">
+<h2>처음 해 둘 일</h2>
+<ol>
+<li><strong>로그인</strong>해서 관리 화면의 <strong>사이트 설정</strong>을 엽니다. 사이트 주소가 비어 있으면 자동으로 채워집니다(최고관리자가 https 로 처음 볼 때).</li>
+<li>가입 방식과 보안 수준 시간, 글꼴을 정합니다. 자세한 것은 아래 <a href="#a4">사이트 설정</a>.</li>
+<li>다른 프로그램(교적·재정·부서 …)을 설치하면 <strong>프로그램</strong> 목록에 스스로 나타납니다. 보안 수준과 가입 방식을 확인하세요.</li>
+<li>계정을 도울 사람이 있으면 <strong>계정 담당</strong>으로 지정합니다. 교인 확인과 임시 비밀번호 발급을 맡습니다.</li>
+</ol>
+<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>설치가 끝난 서버에서 <code>/auth/install/</code> 은 쓸 일이 없습니다. 보안을 더 높이려면 <code>.htaccess</code> 로 그 폴더를 막아 두세요.</p></div></div>
+</section>
+
+<section id="users">
+<h2>방문자 사용법</h2>
+
+<h3 id="u1">가입</h3>
+<p>가입은 본인이 합니다. 아이디, 비밀번호, 이름만 있으면 되고 연락처와 이메일은 선택입니다. "교인입니다"를 고르면 교인 확인 요청이 계정 담당에게 갑니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/signup</span></div><img src="assets/shots/signup.webp" alt="가입 화면. 아이디, 비밀번호, 이름, 연락처, 이메일, 교인 확인 요청 선택" width="1200" height="2325" loading="lazy" decoding="async"></div></figure>
+<p>가입 즉시 사용으로 정해진 프로그램(예: 성경통독)은 바로 열립니다. 업무 프로그램은 가입한 뒤 첫 화면에서 <strong>사용 신청</strong>을 눌러 담당자의 허가를 받습니다.</p>
+
+<h3 id="u2">로그인</h3>
+<p>아이디와 비밀번호를 입력합니다. 로그인 상태 유지(기본 30일)는 보안 수준 1 프로그램에만 적용됩니다. 비밀번호를 연달아 틀리면 15분 동안 막힙니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/login</span></div><img src="assets/shots/login.webp" alt="로그인 화면" width="1200" height="1481" loading="lazy" decoding="async"></div></figure>
+<p>프로그램에서 넘어왔다면 로그인 뒤 바로 그 프로그램으로 돌아갑니다. 이미 로그인한 브라우저는 게시판처럼 누구나 보는 프로그램에도 저절로 들어갑니다.</p>
+
+<h3 id="u3">첫 화면과 내 정보</h3>
+<p>첫 화면에는 허가된 프로그램만 보입니다. 아래의 <strong>사용 신청</strong>에서 업무 프로그램 허가를 요청하고, 신청 중인지 상태도 봅니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-user.webp" alt="일반 사용자의 첫 화면. 내 프로그램 목록과 사용 신청 상태" width="1600" height="1014" loading="lazy" decoding="async"></div></figure>
+<p>교인 확인을 아직 요청하지 않았다면 첫 화면 위에 안내가 나타납니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-new.webp" alt="교인 확인을 요청하라는 안내가 보이는 첫 화면" width="1600" height="1286" loading="lazy" decoding="async"></div></figure>
+<p><strong>내 정보</strong>에서는 이름·연락처·이메일을 고치고, 비밀번호를 바꾸고, 로그인한 기기와 다른 기기 로그아웃, 최근 기록을 봅니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/me</span></div><img src="assets/shots/me.webp" alt="내 정보 화면" width="1600" height="1774" loading="lazy" decoding="async"></div></figure>
+</section>
+
+<section id="admin">
+<h2>관리자 사용법</h2>
+<p>관리 화면은 <strong>비밀번호 재확인</strong>이 필요합니다. 최고관리자는 모든 메뉴를, 계정 담당은 계정을, 프로그램 책임자는 자기 프로그램의 사용 허가를 봅니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/</span></div><img src="assets/shots/home-admin.webp" alt="최고관리자의 첫 화면. 위쪽에 관리 메뉴가 있다" width="1600" height="600" loading="lazy" decoding="async"></div></figure>
+
+<h3 id="a1">계정과 교인 확인</h3>
+<p>계정 목록은 <strong>교인 확인 요청</strong>, <strong>사용 신청</strong>, <strong>관리 역할</strong>, <strong>정지</strong>로 나눠 볼 수 있고 이름·아이디·전화·이메일로 찾습니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/accounts</span></div><img src="assets/shots/admin-accounts.webp" alt="계정 목록. 교인 확인 요청과 사용 신청 탭에 개수가 표시된다" width="1600" height="1095" loading="lazy" decoding="async"></div></figure>
+<p>계정을 열면 교인 확인 요청이 보입니다. 본인인지 확인한 뒤 같은 DB 의 교적에서 이름으로 찾아 <strong>교인하고 연결</strong>합니다. 같은 이름이 둘이면 생년월일과 전화 끝자리로 구별하세요. 교적이 없는 사이트라면 <strong>연결하지 않고 교인 확인</strong>만 합니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/account?id=4</span></div><img src="assets/shots/admin-account-member.webp" alt="계정 상세. 교인 확인 요청 아래에 같은 이름의 교적 후보가 두 명 보인다" width="1600" height="2387" loading="lazy" decoding="async"></div></figure>
+<div class="note warn"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div><p>임시 비밀번호는 비밀번호를 잊은 사람에게 발급합니다. 발급하면 그 계정의 모든 로그인이 끝나고, 본인은 다음 로그인 때 새 비밀번호를 정해야 합니다. 프로그램 책임자의 비밀번호는 최고관리자만 초기화할 수 있습니다.</p></div></div>
+
+<h3 id="a2">프로그램 사용 허가</h3>
+<p>계정 상세의 <strong>프로그램 사용 허가</strong>에서 프로그램마다 허가, 정지, 책임자 지정을 합니다. 책임자는 그 프로그램의 사용 허가를 직접 다룹니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/account?id=3</span></div><img src="assets/shots/admin-account-grants.webp" alt="프로그램 사용 허가 목록" width="1600" height="659" loading="lazy" decoding="async"></div></figure>
+
+<h3 id="a3">프로그램 설정</h3>
+<p><strong>프로그램</strong> 메뉴에서 프로그램마다 들어갈 때 필요한 <strong>보안 수준</strong>, <strong>가입한 사람</strong>의 처리 방식(가입 즉시 사용 · 담당자 허가 · 본인 전용), 순서, 사용 여부를 정합니다. 프로그램을 설치하면 스스로 등록되니 직접 추가할 일은 없습니다. <strong>초대 링크</strong>도 여기서 만듭니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/apps</span></div><img src="assets/shots/admin-apps.webp" alt="프로그램 설정 목록. 프로그램마다 보안 수준과 가입 방식" width="1600" height="2229" loading="lazy" decoding="async"></div></figure>
+
+<h3 id="a4">사이트 설정</h3>
+<p>최고관리자만 열 수 있습니다. 가운데 몇 가지만 알면 됩니다.</p>
+<h4 style="margin:24px 0 8px;font-size:1.0625rem">사이트와 가입</h4>
+<p>사이트 종류와 이름, 사이트 주소, 가입 방식(열림 · 승인 · 닫힘)을 정합니다. <strong>사이트 주소</strong>는 이메일 링크와 돌아갈 주소에 쓰이므로 정확해야 합니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-site.webp" alt="사이트 설정의 사이트와 가입 구역" width="1600" height="899" loading="lazy" decoding="async"></div></figure>
+<h4 style="margin:24px 0 8px;font-size:1.0625rem">글꼴</h4>
+<p>기본은 기기 글꼴이라 외부 접속이 없습니다. Pretendard, 본고딕, 나눔, IBM Plex, 고운 등 SIL 오픈 폰트를 고를 수 있습니다. 웹폰트를 고르면 방문자의 브라우저가 jsDelivr 에서 글꼴을 받아옵니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-font.webp" alt="글꼴 선택 목록. 글꼴마다 예문이 보인다" width="1600" height="1404" loading="lazy" decoding="async"></div></figure>
+<h4 style="margin:24px 0 8px;font-size:1.0625rem">로그인과 보안 수준</h4>
+<p>로그인 유지 기간, 수준 2 의 재확인 시간(기본 8시간)과 쉬는 시간(기본 30분)을 바꿉니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-security.webp" alt="로그인과 보안 수준 설정" width="1600" height="600" loading="lazy" decoding="async"></div></figure>
+<h4 style="margin:24px 0 8px;font-size:1.0625rem">메일, 체험 계정, 방문 기록</h4>
+<p><strong>메일</strong>은 기본 꺼짐입니다. 켜면 이메일 확인과 비밀번호 재설정 링크(30분, 한 번만)가 나옵니다. 꺼져 있으면 비밀번호 분실은 담당자의 임시 비밀번호로 처리합니다. <strong>체험 계정</strong>은 데모 사이트용이고 실제 교인 자료가 있는 사이트에서는 켜지 않습니다. <strong>방문 기록</strong>에는 통계 스크립트(.js) 주소를 적으며 비워 두면 아무것도 불러오지 않습니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-mail.webp" alt="메일 설정" width="1600" height="576" loading="lazy" decoding="async"></div></figure>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-demo.webp" alt="체험 계정 설정" width="1600" height="506" loading="lazy" decoding="async"></div></figure>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/settings</span></div><img src="assets/shots/set-stats.webp" alt="방문 기록 스크립트 설정" width="1600" height="408" loading="lazy" decoding="async"></div></figure>
+
+<h3 id="a5">기록</h3>
+<p>로그인, 실패, 가입, 교인 확인, 사용 허가, 정지, 임시 비밀번호, 설정 변경이 시각과 IP 와 함께 남습니다. 누가 무엇을 했는지 확인할 때 봅니다.</p>
+<figure class="shot "><div class="frame"><div class="bar"><span class="url">https://example.org/auth/admin/log</span></div><img src="assets/shots/admin-log.webp" alt="기록 목록" width="1600" height="1427" loading="lazy" decoding="async"></div></figure>
+</section>
+
+<section id="level">
+<h2>보안 수준</h2>
+<p>프로그램마다, 프로그램 안의 작업마다 필요한 수준을 정합니다.</p>
+<div class="tbl-wrap"><table>
+<thead><tr><th>수준</th><th>이름</th><th>동작</th></tr></thead>
+<tbody>
+<tr><td class="num">1</td><td>기본</td><td>로그인만 되어 있으면 됩니다. 로그인 유지(30일)가 적용됩니다.</td></tr>
+<tr><td class="num">2</td><td>최근 확인</td><td>최근 8시간 안에 비밀번호를 입력했어야 하고, 30분 동안 쓰지 않으면 다시 묻습니다.</td></tr>
+<tr><td class="num">3</td><td>인증 앱</td><td>아직 준비 중이라 지금은 2와 같게 동작합니다.</td></tr>
+</tbody></table></div>
+<p>수준을 채우지 못하면 비밀번호 재확인 화면이 나옵니다. 관리 화면은 수준 2 입니다.</p>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/login?level=2</span></div><img src="assets/shots/reauth.webp" alt="비밀번호 재확인 화면" width="1600" height="790" loading="lazy" decoding="async"></div></figure>
+</section>
+
+<section id="update">
+<h2>새 버전으로 올리기</h2>
+<ol>
+<li>새 버전의 <code>server/</code> 파일을 서버의 <code>/auth</code> 에 <strong>덮어씁니다. <code>data/</code> 폴더는 그대로</strong> 둡니다(설정과 로그가 들어 있습니다).</li>
+<li>데이터베이스 구조가 바뀐 버전이면 로그인과 <code>/auth/update</code> 외에는 잠시 열리지 않습니다. 최고관리자가 로그인합니다.</li>
+<li><strong>새 버전 적용</strong>을 누릅니다. 여러 번 눌러도 안전하고, 자료는 지워지지 않습니다.</li>
+</ol>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/update</span></div><img src="assets/shots/update.webp" alt="새 버전 적용 안내 화면" width="1600" height="611" loading="lazy" decoding="async"></div></figure>
+<figure class="shot narrow"><div class="frame"><div class="bar"><span class="url">https://example.org/auth/update</span></div><img src="assets/shots/update-done.webp" alt="새 버전 적용이 끝난 화면" width="1600" height="631" loading="lazy" decoding="async"></div></figure>
+<div class="note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div><p>구조 변경이 없는 버전은 저절로 맞춰지니 이 화면이 나오지 않습니다. 올리기 전에 DB 백업을 해 두면 가장 안전합니다.</p></div></div>
+</section>
+
+<section id="connect">
+<h2>프로그램 연결</h2>
+<p>새 프로그램은 연결 파일 <code>server/client/raju-auth-client.php</code>(MIT)를 복사해 씁니다. 프로그램이 할 일은 세 가지입니다.</p>
+<ol>
+<li>설치할 때 <code>RajuAuthClient::register()</code> 로 자신을 등록합니다.</li>
+<li>로그인이 필요하면 <code>/auth/login?app=코드</code> 로 보냅니다.</li>
+<li>돌아온 입장권을 확인하고, 이후 요청마다 세션이 살아 있는지 봅니다.</li>
+</ol>
+<p>자세한 규칙과 예제는 저장소의 <a href="https://github.com/byraju-hub/raju-auth/blob/main/docs/CONNECTING.md" rel="noopener">docs/CONNECTING.md</a> 에 있습니다.</p>
+</section>
+
+<section id="trouble">
+<h2>문제가 생기면</h2>
+<details><summary>설치 확인 코드를 모르겠습니다</summary><div><p>설치 화면을 한 번 열면 서버의 <code>/auth/data/install-code.txt</code> 에 코드가 만들어집니다. FTP 로 열어 12자리를 입력하세요. 파일이 없으면 <code>data</code> 폴더의 쓰기 권한(707)을 확인하세요.</p></div></details>
+<details><summary>로그인하면 새 버전을 마무리하라고 나옵니다</summary><div><p>파일을 덮어쓴 뒤 데이터베이스 구조가 바뀐 버전입니다. 최고관리자로 로그인해 <code>/auth/update</code> 에서 <strong>새 버전 적용</strong>을 누르세요.</p></div></details>
+<details><summary>비밀번호를 잊었습니다</summary><div><p>메일이 켜져 있으면 로그인 화면의 "비밀번호를 잊었어요"로 재설정 링크를 받습니다. 꺼져 있으면 계정 담당이나 최고관리자에게 임시 비밀번호를 요청하세요.</p></div></details>
+<details><summary>비밀번호를 여러 번 틀려서 로그인이 막혔습니다</summary><div><p>같은 아이디를 같은 곳에서 5번 틀리면 15분 동안 막힙니다. 시간이 지나면 풀립니다. 급하면 담당자에게 임시 비밀번호를 요청하세요.</p></div></details>
+<details><summary>프로그램이 열리지 않고 로그인으로만 돌아갑니다</summary><div><p>그 프로그램의 사용 허가가 있는지, 정지되지 않았는지 계정 화면에서 확인하세요. 보안 수준 2 라면 비밀번호 재확인이 필요합니다.</p></div></details>
+<details><summary>메일 링크가 엉뚱한 주소로 갑니다</summary><div><p>사이트 설정의 <strong>사이트 주소</strong>를 확인하세요. 메일 링크는 요청에 실려 온 주소가 아니라 이 설정만 씁니다.</p></div></details>
+<details><summary>한 번에 모든 기기에서 로그아웃시키려면</summary><div><p>내 정보의 <strong>다른 기기 로그아웃</strong>을 쓰거나, 관리자가 임시 비밀번호를 발급하면 그 계정의 모든 로그인이 끝납니다.</p></div></details>
+</section>
+</article></div></main><footer class="foot"><div class="wrap foot-in">
+  <p>raju-auth · 본체 GNU AGPL-3.0, 연결 파일 MIT</p>
+  <p><a href="index.html">소개</a> · <a href="manual.html">매뉴얼</a> · <a href="https://github.com/byraju-hub/raju-auth" rel="noopener">GitHub</a></p>
+</div></footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
