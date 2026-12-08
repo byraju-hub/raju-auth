@@ -1,0 +1,6 @@
+{
+  "name": "raju-auth-site-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": { "playwright-core": "^1" }
+}

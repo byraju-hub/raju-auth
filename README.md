@@ -5,6 +5,7 @@
 - 한 사람은 계정 하나를 갖고, 프로그램마다 사용 허가를 따로 받습니다. 세부 역할(교적 등급, 재정 역할 …)은 각 프로그램이 정합니다.
 - 한 곳에서 로그아웃하면 모든 프로그램에서 로그아웃됩니다. 계정을 정지하거나 비밀번호를 바꾸면 모든 프로그램의 로그인이 바로 끝납니다.
 - 카페24 같은 PHP + MariaDB 웹호스팅에 파일을 복사해서 설치합니다. Composer 가 필요 없습니다.
+- 소개: https://byraju-hub.github.io/raju-auth/ · 설치·사용 매뉴얼: https://byraju-hub.github.io/raju-auth/manual.html
 - 새 프로그램 연결: [docs/CONNECTING.md](docs/CONNECTING.md)
 - 라이선스: 본체 [GNU AGPL-3.0](LICENSE), 연결 파일 `server/client/raju-auth-client.php` 는 MIT (파일 머리에 적힘)
 
