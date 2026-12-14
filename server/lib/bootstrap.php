@@ -11,6 +11,9 @@ date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 ini_set('display_errors', '0');
 
+// 앞단 프록시(Cloudflare Worker)를 거친 접속이면 방문자 IP·주소를 바로잡는다. 사이트에 이 파일이 있을 때만.
+if (is_file($proxyFix = ($_SERVER['DOCUMENT_ROOT'] ?? '') . '/_priv/clientip.php')) require_once $proxyFix;
+
 require AU_ROOT . '/client/raju-auth-client.php'; // 연결 규칙(사용 허가·보안 수준 판단)은 연결 파일 한 곳에만 둔다
 require __DIR__ . '/http.php';
 require __DIR__ . '/db.php';
