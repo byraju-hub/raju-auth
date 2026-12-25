@@ -225,9 +225,12 @@ pdo()->exec("DELETE FROM au_attempts");
 // ---------- 3. 가입과 가입 즉시 사용 ----------
 section('3. 가입');
 $U = new Browser('user');
-$r = $U->submit('/auth/signup', '/auth/signup', ['login_id' => 'kim', 'name' => '김교인', 'password' => 'kim-pass-11', 'password2' => 'kim-pass-11', 'member' => '1', 'email' => '']);
+$r = $U->submit('/auth/signup', '/auth/signup', ['login_id' => 'kim', 'name' => '김교인', 'password' => 'kim-pass-11', 'password2' => 'kim-pass-11']);
+ok($r['status'] === 200 && str_contains($r['body'], '동의해 주세요') && accountId('kim') === 0, '개인정보 동의 없이는 가입되지 않음', $r['body']);
+ok(!str_contains($r['body'], '처리방침 보기'), '처리방침 주소가 없으면 링크 없이 동의만');
+$r = $U->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'kim', 'name' => '김교인', 'password' => 'kim-pass-11', 'password2' => 'kim-pass-11', 'member' => '1', 'email' => '']);
 ok($r['status'] === 303 && str_contains($r['location'], 'm=welcome'), '가입하면 바로 로그인', $r['body']);
-$r = $U->submit('/auth/signup', '/auth/signup', ['login_id' => 'KIM', 'name' => '다른', 'password' => 'x-pass-1234', 'password2' => 'x-pass-1234']);
+$r = $U->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'KIM', 'name' => '다른', 'password' => 'x-pass-1234', 'password2' => 'x-pass-1234']);
 $Uid = accountId('kim');
 ok((int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id IN ('kim','KIM')")->fetchColumn() === 1, '대소문자만 다른 아이디는 새로 만들지 않음');
 ok(pdo()->query("SELECT member_status FROM au_accounts WHERE id = $Uid")->fetchColumn() === 'requested', '"교인입니다"를 고르면 확인 요청 상태');
@@ -414,7 +417,7 @@ ok(str_starts_with($inv['url'], '/auth/invite?t='), '책임자(최고관리자)�
 $N = new Browser('invited');
 $r = $N->get($inv['url']);
 ok(str_contains($r['body'], '시험 업무 초대') && str_contains($r['body'], '관리자</b>님이'), '초대 화면에 프로그램과 보낸 사람', $r['body']);
-$r = $N->submit($inv['url'], $inv['url'], ['act' => 'signup', 'login_id' => 'teacher1', 'name' => '박교사', 'password' => 'teach-pass-1', 'password2' => 'teach-pass-1']);
+$r = $N->submit($inv['url'], $inv['url'], ['act' => 'signup', 'agree' => '1', 'login_id' => 'teacher1', 'name' => '박교사', 'password' => 'teach-pass-1', 'password2' => 'teach-pass-1']);
 $r = $N->follow($r);
 $na = $N->json($r)['account'] ?? [];
 ok($r['status'] === 200 && ($na['name'] ?? '') === '박교사' && $na['member_verified'] === true, '초대 링크로 가입하면 교인 확인·사용 허가가 함께 되어 바로 들어감', $r['body']);
@@ -507,7 +510,7 @@ pdo()->exec("UPDATE au_apps SET signup_mode = 'open' WHERE code = 'open1'");
 pdo()->exec("UPDATE au_grants SET status = 'active' WHERE account_id = $Uid AND app_code = 'open1'");
 $before = (int)pdo()->query("SELECT COUNT(*) FROM au_attempts WHERE kind = 'signup'")->fetchColumn();
 $Dup = new Browser('dupe');
-$Dup->submit('/auth/signup', '/auth/signup', ['name' => '중복', 'login_id' => 'kim', 'password' => 'dup-pass-55', 'password2' => 'dup-pass-55']);
+$Dup->submit('/auth/signup', '/auth/signup', ['name' => '중복', 'agree' => '1', 'login_id' => 'kim', 'password' => 'dup-pass-55', 'password2' => 'dup-pass-55']);
 ok((int)pdo()->query("SELECT COUNT(*) FROM au_attempts WHERE kind = 'signup'")->fetchColumn() === $before + 1, '이미 쓰는 아이디로 가입을 시도한 것도 횟수에 셈');
 pdo()->exec("DELETE FROM au_attempts WHERE kind = 'signup'");
 $r = $A->submit('/auth/admin/settings', '/auth/admin/settings', $siteForm('church'));
@@ -623,10 +626,10 @@ pdo()->exec("DELETE FROM au_attempts");
 
 // 비밀번호 길이: bcrypt 는 72바이트 뒤를 무시하므로 더 긴 새 비밀번호는 받지 않는다
 $long = str_repeat('a', 73);
-$r = (new Browser('long-pw'))->submit('/auth/signup', '/auth/signup', ['login_id' => 'longpw', 'name' => '긴암호', 'password' => $long, 'password2' => $long]);
+$r = (new Browser('long-pw'))->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'longpw', 'name' => '긴암호', 'password' => $long, 'password2' => $long]);
 ok(str_contains($r['body'], '너무 깁니다') && (int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'longpw'")->fetchColumn() === 0, '72바이트를 넘는 새 비밀번호는 받지 않음');
 $h24 = str_repeat('가', 24);
-$r = (new Browser('long-pw2'))->submit('/auth/signup', '/auth/signup', ['login_id' => 'ko24', 'name' => '한글암호', 'password' => $h24, 'password2' => $h24]);
+$r = (new Browser('long-pw2'))->submit('/auth/signup', '/auth/signup', ['agree' => '1', 'login_id' => 'ko24', 'name' => '한글암호', 'password' => $h24, 'password2' => $h24]);
 ok((int)pdo()->query("SELECT COUNT(*) FROM au_accounts WHERE login_id = 'ko24'")->fetchColumn() === 1, '한글 24자(72바이트)는 받음', $r['body']);
 pdo()->exec("DELETE FROM au_accounts WHERE login_id = 'ko24'");
 

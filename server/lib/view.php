@@ -124,6 +124,24 @@ function checkbox(string $label, string $name, bool $checked, string $hint = '')
         . ($hint !== '' ? '<div class="hint">' . $hint . '</div>' : '') . '</div>';
 }
 
+const CONSENT_MESSAGE = '가입하려면 개인정보 수집·이용에 동의해 주세요.';
+
+/** 가입할 때 개인정보 수집·이용에 동의했는가. 혼자 쓰는 개인 사이트는 묻지 않는다. */
+function consent_ok(): bool
+{
+    return is_personal_site() || !empty($_POST['agree']);
+}
+
+/** 가입 화면의 개인정보 수집·이용 동의 칸 (목적, 항목, 보유 기간, 거부할 권리를 함께 알린다) */
+function consent_field(): string
+{
+    if (is_personal_site()) return '';
+    $url = privacy_url();
+    return '<div class="field check"><label><input type="checkbox" name="agree" value="1" required' . (!empty($_POST['agree']) ? ' checked' : '') . '> 개인정보 수집·이용에 동의합니다 (필수)</label>'
+        . '<div class="hint">목적: 본인 확인, 로그인과 계정 관리. 항목: 이름, 아이디, 비밀번호(암호화해 저장), 적은 경우 휴대전화와 이메일. 보유 기간: 계정을 지울 때까지. 동의하지 않을 수 있지만, 그러면 가입할 수 없습니다.'
+        . ($url !== '' ? ' <a href="' . h($url) . '" target="_blank" rel="noopener">개인정보 처리방침 보기</a>' : '') . '</div></div>';
+}
+
 /** 작은 POST 버튼 (한 줄 양식). $fields 는 숨은 값. */
 function post_button(string $action, string $label, array $fields = [], string $class = 'btn', string $confirm = '', string $iconName = ''): string
 {

@@ -25,14 +25,15 @@ if (is_post()) {
         if ($error === '') redirect($go);
     } elseif (!$sess && in_post('act', 10) === 'signup') {
         $f = ['login_id' => in_post('login_id', 50), 'name' => in_post('name', 50), 'phone' => in_post('phone', 30), 'email' => in_post('email', 190), 'member' => false];
-        if (throttled('signup')) $error = '짧은 시간에 가입을 너무 많이 시도했습니다. 한 시간 뒤에 다시 시도해 주세요.';
+        if (!consent_ok()) $error = CONSENT_MESSAGE;
+        elseif (throttled('signup')) $error = '짧은 시간에 가입을 너무 많이 시도했습니다. 한 시간 뒤에 다시 시도해 주세요.';
         else {
             $id = create_account($f, in_raw('password'), in_raw('password2'));
             if (is_string($id)) $error = $id;
             else {
                 record_attempt('signup');
                 $acc = account_by_id($id);
-                audit('signup', $id, '초대 링크', $inv['app_code'], $acc);
+                audit('signup', $id, '초대 링크' . (is_personal_site() ? '' : ', 개인정보 수집·이용 동의'), $inv['app_code'], $acc);
                 start_session($id, false);
                 send_verify_mail($acc);
                 $sess = $acc + ['session_id' => 0]; // 가입은 끝났으므로, 실패해도 수락 화면(다시 시도)으로 보여 준다
@@ -62,4 +63,5 @@ render('초대', $intro . $err
     . field('비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
     . field('휴대전화 (선택)', 'phone', in_post('phone', 30), 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
     . field('이메일 (권장)', 'email', in_post('email', 190), 'email', ['autocomplete' => 'email', 'maxlength' => 190])
+    . consent_field()
     . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('user-plus') . '가입하고 들어가기</button></div></form>');

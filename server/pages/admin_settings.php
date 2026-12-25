@@ -26,6 +26,7 @@ if (is_post()) {
             'site_name' => in_post('site_name', 50),
             'site_url' => rtrim(in_post('site_url', 200), '/'),
             'stats_script' => in_post('stats_script', 200),
+            'privacy_url' => in_post('privacy_url', 200),
             'signup_enabled' => !empty($_POST['signup_enabled']),
             'mail_driver' => in_post('mail_driver', 10) === 'mail' ? 'mail' : 'off',
             'mail_from' => in_post('mail_from', 190),
@@ -41,6 +42,7 @@ if (is_post()) {
         }
         if ($error === '' && $vals['site_url'] !== '' && !valid_site_url($vals['site_url'])) $error = '사이트 주소는 https:// 로 시작하는 주소만 쓸 수 있습니다. 예: https://example.com';
         if ($error === '' && !valid_stats_script($vals['stats_script'])) $error = '방문 기록 스크립트는 이 사이트 안의 .js 경로만 쓸 수 있습니다. 예: /stats/t.js';
+        if ($error === '' && !valid_privacy_url($vals['privacy_url'])) $error = '개인정보 처리방침 주소는 이 사이트 안의 경로(예: /privacy)나 https:// 로 시작하는 주소만 쓸 수 있습니다.';
         if ($error === '' && !valid_prefix($vals['cm_prefix'])) $error = '교적 표 앞글자는 영문 소문자로 시작하고 밑줄(_)로 끝나게 써 주세요.';
         foreach ($error === '' ? NUMBER_SETTINGS : [] as $k => [$label, $min, $max]) {
             $v = (int)in_post($k, 6);
@@ -91,6 +93,7 @@ render_app('사이트 설정', '<div class="head"><div class="grow"><h1>사이�
     . section_card('사이트와 가입', 'church', '<div class="measure">' . select_field('사이트 종류', 'site_kind', SITE_KIND_LABELS, (string)$s['site_kind'], '개인, 교회, 회사, 기관, 기타 중에서 고릅니다. 개인 사이트에서만 프로그램을 "본인 전용"으로 정할 수 있습니다.')
         . field('사이트 이름', 'site_name', (string)$s['site_name'], 'text', ['maxlength' => 50, 'placeholder' => '예: 은혜교회, 라주 연구소'], '로그인 화면 맨 위와 메일 제목에 보입니다. 비워 두면 이름 없이 보입니다.')
         . field('사이트 주소', 'site_url', (string)$s['site_url'], 'url', ['maxlength' => 200, 'placeholder' => 'https://example.com'], '메일 속 링크(비밀번호 재설정, 이메일 확인)에 쓰입니다. 이 값이 없으면 메일을 보내지 않습니다. 처음 관리 화면을 열 때 지금 주소로 채워집니다.')
+        . field('개인정보 처리방침 주소', 'privacy_url', (string)$s['privacy_url'], 'text', ['maxlength' => 200, 'placeholder' => '/privacy'], '가입 화면의 개인정보 동의 칸에 링크로 보입니다. 비워 두면 링크 없이 동의만 받습니다.')
         . checkbox('본인 가입 받기', 'signup_enabled', (bool)$s['signup_enabled'], '끄면 새 계정은 만들 수 없습니다.') . '</div>')
     . section_card('글꼴', 'type', '<p class="muted small">이 화면(로그인·관리)의 글꼴입니다. 모두 교회·상업용으로도 무료인 글꼴(SIL 오픈 폰트 라이선스)입니다. 웹폰트를 고르면 방문자의 브라우저가 Google Fonts 또는 jsDelivr 에서 글꼴을 한 번 내려받습니다. 외부 접속이 싫으면 "기기 기본 글꼴"을 쓰세요.</p><div class="fontlist">' . $fontRows . '</div>')
     . section_card('로그인과 보안 수준', 'lock-keyhole', '<div class="grid2">' . $nums . '</div>')

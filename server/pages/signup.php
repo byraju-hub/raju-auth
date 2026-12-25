@@ -16,6 +16,7 @@ $f = ['login_id' => in_post('login_id', 50), 'name' => in_post('name', 50), 'pho
 
 if (is_post()) {
     if (!csrf_ok()) $error = CSRF_MESSAGE;
+    elseif (!consent_ok()) $error = CONSENT_MESSAGE;
     elseif (throttled('signup')) $error = '짧은 시간에 가입을 너무 많이 시도했습니다. 한 시간 뒤에 다시 시도해 주세요.';
     else {
         $id = create_account($f, in_raw('password'), in_raw('password2'));
@@ -25,7 +26,7 @@ if (is_post()) {
         } else {
             record_attempt('signup');
             $acc = account_by_id($id);
-            audit('signup', $id, $f['member'] ? '교인 확인 요청' : '', $keep['app'], $acc);
+            audit('signup', $id, implode(', ', array_filter([$f['member'] ? '교인 확인 요청' : '', is_personal_site() ? '' : '개인정보 수집·이용 동의'])), $keep['app'], $acc);
             if ($f['member']) audit('member_request', $id, '', null, $acc);
             start_session($id, false);
             send_verify_mail($acc);
@@ -49,6 +50,7 @@ render('가입', '<h1>가입</h1><p class="sub">가입하면 바로 쓸 수 있�
     . field('비밀번호 확인', 'password2', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => $min])
     . field('휴대전화 (선택)', 'phone', $f['phone'], 'tel', ['autocomplete' => 'tel', 'maxlength' => 30])
     . field('이메일 (권장)', 'email', $f['email'], 'email', ['autocomplete' => 'email', 'maxlength' => 190], $emailHint)
-    . checkbox((site_name() !== '' ? site_name() : '이 사이트') . ' ' . site_member_word() . '입니다', 'member', $f['member'], '고르면 담당자가 본인을 확인하고 명단의 ' . site_member_word() . '과 연결합니다. 소속이 아닌 분은 고르지 않아도 됩니다.')
+    . checkbox((site_name() !== '' ? site_name() : '이 사이트') . ' ' . site_member_word() . '입니다 (선택)', 'member', $f['member'], '고르면 담당자가 본인을 확인하고 명단의 ' . site_member_word() . '과 연결합니다. 소속이 아닌 분은 고르지 않아도 됩니다.' . (setting('site_kind') === 'church' ? ' 교인 여부는 종교에 관한 민감정보이며, 고르면 이 확인을 위해 수집하는 데 동의하는 것입니다.' : ''))
+    . consent_field()
     . '<div class="actions"><button class="btn primary wide" type="submit">' . icon('user-plus') . '가입하기</button></div></form>'
     . '<div class="links"><a href="' . h(url('/login', $keep)) . '">' . icon('log-in') . '이미 계정이 있어요. 로그인</a></div>');

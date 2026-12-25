@@ -10,6 +10,7 @@ const AU_SETTING_DEFAULTS = [
     'site_name' => '',              // 사이트 이름(교회·회사·기관 이름 등). 로그인 화면 맨 위에 보인다.
     'font' => '',                   // 글꼴 (AU_FONTS 의 key). 비우면 기기 글꼴
     'site_kind' => 'church',        // personal 개인 · church 교회 · company 회사 · organization 기관 · other 기타 ("본인 전용" 프로그램은 개인 사이트에서만)
+    'privacy_url' => '',            // 개인정보 처리방침 주소 (이 사이트 안의 경로나 https 주소. 예: /privacy). 가입 화면의 동의 칸에 링크로 보인다
     'signup_enabled' => true,       // 본인 가입을 받는가
     'password_min' => 8,            // 비밀번호 최소 길이
     'remember_days' => 30,          // "로그인 유지"를 고른 경우 (보안 수준 1에만 해당)
@@ -65,6 +66,18 @@ function valid_site_url(string $u): bool
 function valid_stats_script(string $s): bool
 {
     return $s === '' || (RajuAuthClient::isSafePath($s) && !str_contains($s, '?') && !str_contains($s, '#') && str_ends_with($s, '.js'));
+}
+
+/** 개인정보 처리방침 주소로 쓸 수 있는가 (이 사이트 안의 경로 또는 https 주소) */
+function valid_privacy_url(string $s): bool
+{
+    return $s === '' || RajuAuthClient::isSafePath($s) || (bool)preg_match('#^https://[^\s<>"\']{3,200}$#i', $s);
+}
+
+function privacy_url(): string
+{
+    $s = (string)setting('privacy_url');
+    return valid_privacy_url($s) ? $s : '';
 }
 
 function stats_script(): string
