@@ -68,6 +68,7 @@ const FLASH = [
     'email_sent' => ['ok', '확인 메일을 보냈습니다. 메일의 링크를 30분 안에 눌러 주세요.'],
     'email_verified' => ['ok', '이메일을 확인했습니다.'],
     'logged_out' => ['ok', '로그아웃했습니다. 모든 프로그램에서 로그아웃되었습니다.'],
+    'withdrawn' => ['ok', '탈퇴를 신청했습니다. 지금부터 이 계정으로 로그인할 수 없고, 담당자가 확인한 뒤 개인정보를 지웁니다.'],
     'reset_done' => ['ok', '비밀번호를 새로 정했습니다. 새 비밀번호로 로그인해 주세요.'],
 ];
 
@@ -138,7 +139,7 @@ function consent_field(): string
     if (is_personal_site()) return '';
     $url = privacy_url();
     return '<div class="field check"><label><input type="checkbox" name="agree" value="1" required' . (!empty($_POST['agree']) ? ' checked' : '') . '> 개인정보 수집·이용에 동의합니다 (필수)</label>'
-        . '<div class="hint">목적: 본인 확인, 로그인과 계정 관리. 항목: 이름, 아이디, 비밀번호(암호화해 저장), 적은 경우 휴대전화와 이메일. 보유 기간: 계정을 지울 때까지. 동의하지 않을 수 있지만, 그러면 가입할 수 없습니다.'
+        . '<div class="hint">목적: 본인 확인, 로그인과 계정 관리. 항목: 이름, 아이디, 비밀번호(암호화해 저장), 적은 경우 휴대전화와 이메일, 저절로 남는 접속 시각·IP 주소·브라우저 종류. 보유 기간: 계정을 지울 때까지(접속 기록은 1년). 내 정보에서 언제든 탈퇴를 신청할 수 있습니다. 동의하지 않을 수 있지만, 그러면 가입할 수 없습니다.'
         . ($url !== '' ? ' <a href="' . h($url) . '" target="_blank" rel="noopener">개인정보 처리방침 보기</a>' : '') . '</div></div>';
 }
 
@@ -201,7 +202,7 @@ function page_shell(string $title, string $body, string $size): never
     } catch (Throwable) {
     }
     $stats = stats_script();
-    echo '<!doctype html><html lang="ko"' . ($font !== '' ? ' data-font="' . h($font) . '"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">'
+    echo '<!doctype html><html lang="ko"' . ($font !== '' ? ' data-font="' . h($font) . '"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex"><meta name="theme-color" content="#2f4a8a"><title>' . h($title) . ($site !== '' ? ' · ' . h($site) : '') . '</title>'
         . font_head() . '<link rel="stylesheet" href="' . h($css) . '"><script src="' . h($js) . '" defer></script>' . ($stats !== '' ? '<script src="' . h($stats) . '" defer></script>' : '') . '</head>'
         . '<body class="' . $size . ($acc ? ' signed' : ' guest') . '"><header class="bar"><div class="bar-in"><a class="home" href="' . h(url('/')) . '"><span class="mark">' . icon($kindIcon) . '</span>'

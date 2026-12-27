@@ -47,13 +47,23 @@ function last_active_manager(string $code): bool
     return (int)val('SELECT COUNT(*) FROM ' . t('grants') . " WHERE app_code = ? AND is_manager = 1 AND status = 'active'", [$code]) <= 1;
 }
 
+/** @return string[] 이 사람이 유일한 책임자인 본인 전용 프로그램 (계정을 지우면 아무도 관리할 수 없게 되는 것) */
+function sole_private_apps(int $accountId): array
+{
+    $codes = array_column(rows('SELECT g.app_code FROM ' . t('grants') . ' g JOIN ' . t('apps') . " a ON a.code = g.app_code
+        WHERE a.signup_mode = 'private' AND g.account_id = ? AND g.is_manager = 1 AND g.status = 'active'", [$accountId]), 'app_code');
+    return array_values(array_filter($codes, 'last_active_manager'));
+}
+
 /** 이 프로그램의 설정과 사용 허가를 정할 수 있는가 (최고관리자, 그 프로그램의 책임자. 본인 전용은 책임자만) */
 function can_manage_app(array $me, string $code): bool
 {
     $app = app_by_code($code);
     if (!$app) return false;
-    if ($app['signup_mode'] !== 'private' && is_super($me)) return true;
-    return app_access($me, $app)['manager'];
+    if ($app['signup_mode'] !== 'private') return is_super($me) || app_access($me, $app)['manager'];
+    // 본인 전용은 "사용"을 꺼 둔 동안에도 책임자가 관리할 수 있어야 한다(그러지 않으면 다시 켤 수 없다)
+    $g = grant_of((int)$me['id'], $code);
+    return !is_demo($me) && ($g['status'] ?? '') === 'active' && (int)$g['is_manager'] === 1;
 }
 
 /** @return string[] 이 사람이 책임자로 있는 프로그램 이름표 */
@@ -75,10 +85,11 @@ function app_return(array $app, string $return): string
 /**
  * 1회용 입장권을 만들어 프로그램의 입장권 주소로 보낸다. 원문은 주소로만 보내고, DB 에는 해시만 둔다.
  */
-function send_with_ticket(array $sess, array $app, string $return): never
+function send_with_ticket(array $sess, array $app, string $return, bool $silent = false): never
 {
     $n = (int)val('SELECT COUNT(*) FROM ' . t('tickets') . ' WHERE account_id = ? AND created_at > (NOW() - INTERVAL 1 MINUTE)', [$sess['id']]);
     if ($n >= TICKETS_PER_MINUTE) {
+        if ($silent) redirect($return); // 조용한 입장은 안내 화면도 띄우지 않는다
         render('잠시 뒤 다시', '<h1>잠시 뒤 다시 시도해 주세요</h1><p class="sub">짧은 시간에 너무 많이 요청했습니다.</p>');
     }
     $ticket = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -93,14 +104,19 @@ function send_with_ticket(array $sess, array $app, string $return): never
 // 프로그램의 책임자가 만든다(연결 파일 createInvite, 또는 관리 › 프로그램). 링크로 가입하거나 수락하면
 // 만든 사람이 교인 확인과 사용 허가를 해 준 것으로 본다. payload 는 프로그램이 첫 입장 때 적용한다.
 
-/** 쓸 수 있는 초대 (거두지 않았고, 기간 안이고, 횟수가 남은 것). 없으면 null. */
+/** 쓸 수 있는 초대 (거두지 않았고, 기간 안이고, 횟수가 남았고, 만든 사람이 지금도 그 프로그램을 쓸 수 있는 것). 없으면 null. */
 function find_invite(string $tok, bool $forUpdate = false): ?array
 {
     if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $tok)) return null;
-    return row('SELECT i.*, a.name AS app_name, a.enabled AS app_enabled, c.name AS creator_name FROM ' . t('invites') . ' i
+    $inv = row('SELECT i.*, a.name AS app_name, a.enabled AS app_enabled, c.name AS creator_name FROM ' . t('invites') . ' i
         JOIN ' . t('apps') . ' a ON a.code = i.app_code LEFT JOIN ' . t('accounts') . ' c ON c.id = i.created_by
         WHERE i.token_hash = ? AND i.revoked_at IS NULL AND i.expires_at > NOW() AND i.used_count < i.max_uses' . ($forUpdate ? ' FOR UPDATE' : ''),
         [hash('sha256', $tok)]);
+    if (!$inv) return null;
+    // 만든 사람이 정지·탈퇴했거나 사용 허가를 잃었으면, 그 사람이 뿌린 링크도 통하지 않는다
+    $creator = account_by_id((int)$inv['created_by']);
+    $app = app_by_code((string)$inv['app_code']);
+    return $creator && $app && app_access($creator, $app)['allowed'] ? $inv : null;
 }
 
 /**

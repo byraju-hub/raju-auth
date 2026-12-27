@@ -66,10 +66,11 @@ function run_migrations(PDO $pdo, string $p, string $dir): int
     // 설치 화면이 동시에 두 번 열려도 같은 변경이 겹쳐 실행되지 않게 한다
     $lock = 'raju-auth-migrate-' . $p;
     $got = (int)$pdo->query('SELECT GET_LOCK(' . $pdo->quote($lock) . ', 20)')->fetchColumn() === 1;
+    if (!$got) throw new RuntimeException('다른 화면에서 새 버전을 적용하고 있습니다. 잠시 뒤 다시 열어 주세요.');
     try {
         return run_migrations_locked($pdo, $p, $dir);
     } finally {
-        if ($got) $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lock) . ')');
+        $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lock) . ')');
     }
 }
 

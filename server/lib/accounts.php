@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // 계정: 찾기, 만들기, 비밀번호, 입력 확인.
 
-const STATUS_LABELS = ['active' => '사용', 'suspended' => '정지', 'withdrawn' => '탈퇴'];
+const STATUS_LABELS = ['active' => '사용', 'suspended' => '정지', 'withdrawn' => '탈퇴 신청'];
 /** 교인(교회) 또는 구성원 확인 상태의 이름 */
 function member_label(string $status): string
 {
@@ -79,6 +79,49 @@ function temp_password(): string
     $s = '';
     for ($i = 0; $i < 10; $i++) $s .= $chars[random_int(0, strlen($chars) - 1)];
     return substr($s, 0, 5) . '-' . substr($s, 5);
+}
+
+/** 임시 비밀번호로 로그인할 수 있는 날수. 지나면 새로 발급받아야 한다. */
+const TEMP_PASSWORD_DAYS = 7;
+
+/** 기한이 지난 임시 비밀번호인가. (발급한 때를 모르는 계정, 예를 들어 교적에서 가져온 계정은 막지 않는다) */
+function temp_password_expired(array $acc): bool
+{
+    return (int)$acc['must_change_password'] === 1 && $acc['password_changed_at'] !== null
+        && strtotime((string)$acc['password_changed_at']) < time() - TEMP_PASSWORD_DAYS * 86400;
+}
+
+// ===== 탈퇴와 삭제 =====
+// 본인이 탈퇴를 신청하면 status 가 withdrawn 이 되어 바로 로그인할 수 없고, 담당자가 확인한 뒤 삭제한다(되돌릴 수도 있다).
+// 삭제하면 개인정보를 모두 지우고 번호만 남긴다. 각 프로그램의 기록은 계정 번호로 이어져 있어, 이름 자리에 DELETED_NAME 이 보인다.
+const DELETED_NAME = '(삭제된 계정)';
+const DELETED_PREFIX = 'deleted:'; // 가입할 때 쓸 수 없는 글자(:)가 들어 있어 실제 아이디와 겹치지 않는다
+
+function is_deleted(array $acc): bool
+{
+    return str_starts_with((string)$acc['login_id'], DELETED_PREFIX);
+}
+
+function status_label(array $acc): string
+{
+    return is_deleted($acc) ? '삭제됨' : (STATUS_LABELS[$acc['status']] ?? (string)$acc['status']);
+}
+
+/** 계정의 개인정보와 허가, 로그인, 기록 속 이름·IP 를 지운다. 되돌릴 수 없다. */
+function delete_account(array $acc): void
+{
+    $id = (int)$acc['id'];
+    tx(function () use ($acc, $id): void {
+        q('UPDATE ' . t('accounts') . " SET login_id = ?, password_hash = '!', name = ?, phone = '', email = '', verified_email = NULL, status = 'withdrawn',
+               member_status = 'none', member_requested_at = NULL, person_id = NULL, member_verified_by = NULL, member_verified_at = NULL,
+               is_super = 0, is_account_manager = 0, must_change_password = 0, imported_from = '', note = '', last_login_at = NULL, password_changed_at = NULL WHERE id = ?",
+            [DELETED_PREFIX . $id, DELETED_NAME, $id]);
+        foreach (['grants', 'sessions', 'email_tokens', 'invite_uses'] as $tbl) q('DELETE FROM ' . t($tbl) . ' WHERE account_id = ?', [$id]);
+        q('UPDATE ' . t('invites') . ' SET revoked_at = NOW() WHERE created_by = ? AND revoked_at IS NULL', [$id]);
+        q('DELETE FROM ' . t('attempts') . ' WHERE login_id = ?', [mb_strtolower((string)$acc['login_id'])]);
+        q('UPDATE ' . t('audit_log') . " SET actor_name = ?, ip = '' WHERE actor_id = ?", [DELETED_NAME, $id]);
+        q('UPDATE ' . t('audit_log') . " SET detail = '', ip = IF(action = 'login_fail', '', ip) WHERE target_id = ?", [$id]);
+    });
 }
 
 /** 사용 중인 최고관리자 수. 마지막 한 명은 해제하거나 정지할 수 없다. */

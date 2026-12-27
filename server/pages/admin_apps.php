@@ -14,6 +14,7 @@ if (is_post()) {
     $act = in_post('act', 20);
     if ($error === '' && (!$app || ($app['signup_mode'] === 'private' && !can_manage_app($me, $app['code'])))) $error = '없는 프로그램입니다.';
     if ($error === '' && $act === 'invite_create' && $app['signup_mode'] === 'private') $error = '본인 전용 프로그램은 초대 링크를 만들 수 없습니다.';
+    if ($error === '' && $act === 'invite_create' && !(int)$app['enabled']) $error = '사용을 꺼 둔 프로그램은 초대 링크를 만들 수 없습니다. 먼저 사용을 켜 주세요.';
     if ($error === '' && $act === 'invite_create') {
         $ra = new RajuAuthClient(db(), ['app' => $app['code'], 'prefix' => au_prefix(), 'auth_url' => au_base()]);
         $inv = $ra->createInvite((int)$me['id'], [], (int)in_post('days', 3) ?: 7, (int)in_post('max_uses', 4) ?: 1, in_post('note', 100));
@@ -61,7 +62,7 @@ foreach (all_apps() as $app) {
         . select_field('가입한 사람', 'signup_mode', is_personal_site() ? MODE_LABELS : array_diff_key(MODE_LABELS, ['private' => 1]), $app['signup_mode'])
         . field('순서', 'sort_order', (string)$app['sort_order'], 'number', ['min' => 0, 'max' => 9999])
         . '<div class="foot">' . checkbox('사용', 'enabled', (bool)$app['enabled']) . '<button class="btn primary" type="submit">' . icon('save') . '저장</button></div></form>'
-        . ($app['signup_mode'] === 'private' ? '' : invites_html($app)) . '</section>';
+        . ($app['signup_mode'] === 'private' || !(int)$app['enabled'] ? '' : invites_html($app)) . '</section>';
 }
 
 render_app('프로그램', '<div class="head"><div class="grow"><h1>프로그램</h1></div></div>' . flash_html() . ($error !== '' ? notice('err', h($error)) : '') . ($newInvite !== '' ? notice('ok', $newInvite) : '')
@@ -84,6 +85,6 @@ function invites_html(array $app): string
     return '<details class="more"' . ($n ? ' open' : '') . '><summary>' . icon('link') . '초대 링크' . ($n ? ' <span class="tag">' . $n . '</span>' : '') . icon('chevron-right') . '</summary><p class="muted small">링크로 가입하거나 수락하면 교인 확인과 이 프로그램의 사용 허가가 함께 됩니다.</p>'
         . ($lis !== '' ? '<ul class="list">' . $lis . '</ul>' : '')
         . '<form method="post" action="' . h(url('/admin/apps')) . '" class="row-form">' . csrf_field() . '<input type="hidden" name="act" value="invite_create"><input type="hidden" name="app" value="' . h($app['code']) . '">'
-        . field('메모', 'note', '', 'text', ['maxlength' => 100, 'placeholder' => '예: 재정부 새 위원']) . field('기간(일)', 'days', '7', 'number', ['min' => 1, 'max' => 90])
+        . field('메모', 'note', '', 'text', ['maxlength' => 100, 'placeholder' => '예: 재정부 새 위원'], '초대받는 사람에게도 보입니다.') . field('기간(일)', 'days', '7', 'number', ['min' => 1, 'max' => 90])
         . field('쓸 수 있는 횟수', 'max_uses', '1', 'number', ['min' => 1, 'max' => 500]) . '<button class="btn" type="submit">' . icon('plus') . '초대 링크 만들기</button></form></details>';
 }

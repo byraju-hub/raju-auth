@@ -681,7 +681,7 @@ pdo()->exec("UPDATE au_accounts SET person_id = NULL WHERE id = $Uid");
 // 구조 변경이 없는 새 버전: 기록된 버전만 저절로 맞춘다
 pdo()->exec("UPDATE au_meta SET v = '\"0.0.1\"' WHERE k = 'version'");
 $g->get('/auth/login');
-ok(pdo()->query("SELECT v FROM au_meta WHERE k = 'version'")->fetchColumn() === '"0.7.0"', '구조 변경이 없는 새 버전은 기록된 버전만 저절로 맞춤');
+ok(pdo()->query("SELECT v FROM au_meta WHERE k = 'version'")->fetchColumn() === '"0.8.0"', '구조 변경이 없는 새 버전은 기록된 버전만 저절로 맞춤');
 
 section('10-2. 로그인 표시');
 $W = new Browser('who');
@@ -721,6 +721,156 @@ $r = $K->submit('/auth/me', '/auth/me', ['act' => 'profile', 'name' => '김교�
 ok($r['status'] === 303 && pdo()->query("SELECT name FROM au_accounts WHERE id = $Uid")->fetchColumn() === '김교인2', '이메일을 그대로 두면 비밀번호 없이 저장');
 $r = $K->submit('/auth/me', '/auth/me', ['act' => 'others_out']);
 ok($r['status'] === 303, '다른 기기 로그아웃');
+
+// ---------- 12. 점검 보완 (0.8.0) ----------
+section('12. 점검 보완 (0.8.0)');
+$set = function (string $k, mixed $v): void { pdo()->prepare('INSERT INTO au_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')->execute([$k, json_encode($v)]); };
+$one = fn(string $sql) => pdo()->query($sql)->fetchColumn();
+$mk = function (string $login, string $name, string $pw, array $more = []): int {
+    pdo()->prepare("INSERT INTO au_accounts (login_id, password_hash, name, member_status, password_changed_at) VALUES (?, ?, ?, 'verified', NOW())")->execute([$login, password_hash($pw, PASSWORD_DEFAULT), $name]);
+    $id = (int)pdo()->lastInsertId();
+    foreach ($more as $k => $v) pdo()->prepare("UPDATE au_accounts SET $k = ? WHERE id = ?")->execute([$v, $id]);
+    return $id;
+};
+$in = function (string $login, string $pw): Browser {
+    $b = new Browser($login);
+    $b->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => $login, 'password' => $pw]);
+    return $b;
+};
+pdo()->exec('DELETE FROM au_attempts');
+pdo()->exec("UPDATE au_apps SET signup_mode = 'approval', enabled = 1 WHERE code = 'demo'");
+pdo()->exec("UPDATE au_apps SET signup_mode = 'open', enabled = 1 WHERE code = 'open1'");
+$set('site_kind', 'church');
+$bossId = $mk('boss8', '새관리', 'boss-pass-8', ['is_super' => 1]);
+$S8 = $in('boss8', 'boss-pass-8');
+$v8 = $mk('vera8', '나믿음', 'vera-pass-8');
+$page = "/auth/admin/account?id=$v8";
+
+preg_match('/<title>(.*?)<\/title>/', $S8->get($page)['body'], $m);
+ok($m !== [] && !str_contains($m[1], '나믿음'), '계정 화면 제목에 이름이 없음 (방문 기록에 남지 않게)', $m[1] ?? '');
+ok(!str_contains($S8->get('/auth/login')['body'] . $S8->get('/auth/')['body'], 'user-scalable'), '화면 확대를 막지 않음');
+
+// 초대: 만든 사람이 정지되면 통하지 않는다
+$mgr8 = $mk('mgr8', '김책임', 'mgr8-pass-8');
+pdo()->exec("INSERT INTO au_grants (account_id, app_code, status, is_manager) VALUES ($mgr8, 'demo', 'active', 1)");
+$ra8 = new RajuAuthClient(pdo(), ['app' => 'demo', 'prefix' => 'au_', 'auth_url' => '/auth']);
+$inv8 = $ra8->createInvite($mgr8, [], 7, 5, '메모');
+$g8 = new Browser('g8');
+ok(str_contains($g8->get($inv8['url'])['body'], '처음이면 가입하고'), '쓰는 사람이 만든 초대는 열림');
+$S8->submit("/auth/admin/account?id=$mgr8", "/auth/admin/account?id=$mgr8", ['act' => 'suspend']);
+ok(str_contains($g8->get($inv8['url'])['body'], '초대 링크를 쓸 수 없습니다'), '만든 사람이 정지되면 초대도 통하지 않음');
+
+// 사용을 끈 프로그램
+pdo()->exec("UPDATE au_apps SET enabled = 0 WHERE code = 'demo'");
+$r = $S8->submit('/auth/admin/apps', '/auth/admin/apps', ['act' => 'invite_create', 'app' => 'demo', 'days' => 7, 'max_uses' => 1, 'note' => '']);
+ok($r['status'] === 200 && str_contains($r['body'], '사용을 꺼 둔 프로그램'), '사용을 끈 프로그램의 초대는 오류 대신 안내', (string)$r['status']);
+pdo()->exec("UPDATE au_apps SET enabled = 1 WHERE code = 'demo'");
+ok(str_contains($S8->get('/auth/admin/apps')['body'], '초대받는 사람에게도 보입니다'), '초대 메모가 받는 사람에게 보인다는 안내');
+
+// 본인 전용: 껐다가 다시 켤 수 있고, 유일한 책임자의 계정을 지우면 지운 최고관리자가 넘겨받는다
+$set('site_kind', 'personal');
+$f8 = ['app' => 'demo', 'required_level' => 2, 'signup_mode' => 'private', 'sort_order' => 1];
+$S8->submit('/auth/admin/apps', '/auth/admin/apps', $f8 + ['enabled' => 1]);
+$S8->submit('/auth/admin/apps', '/auth/admin/apps', $f8);
+ok((int)$one("SELECT enabled FROM au_apps WHERE code = 'demo'") === 0 && str_contains($S8->get('/auth/admin/apps')['body'], '시험 업무'), '본인 전용의 사용을 꺼도 책임자에게 보임');
+$S8->submit('/auth/admin/apps', '/auth/admin/apps', $f8 + ['enabled' => 1]);
+ok((int)$one("SELECT enabled FROM au_apps WHERE code = 'demo'") === 1, '본인 전용을 다시 켤 수 있음');
+$T8id = $mk('boss9', '다른관리', 'boss-pass-9', ['is_super' => 1]);
+$T8 = $in('boss9', 'boss-pass-9');
+ok(!str_contains($T8->get('/auth/admin/apps')['body'], '시험 업무'), '다른 최고관리자에게는 본인 전용이 보이지 않음');
+pdo()->exec("UPDATE au_accounts SET status = 'suspended' WHERE id = $bossId");
+ok(!str_contains($T8->get('/auth/admin/apps')['body'], '시험 업무'), '책임자가 정지된 동안에도 보이지 않음');
+$T8->submit("/auth/admin/account?id=$bossId", "/auth/admin/account?id=$bossId", ['act' => 'delete']);
+ok(str_contains($T8->get('/auth/admin/apps')['body'], '시험 업무'), '책임자 계정을 삭제한 최고관리자가 넘겨받음');
+$S8 = $T8;
+pdo()->exec("UPDATE au_apps SET signup_mode = 'approval' WHERE code = 'demo'");
+$set('site_kind', 'church');
+
+// 최고관리자에게는 듣지 않는 정지 버튼을 보이지 않고, 보내도 거절
+$sup = $mk('sup8', '또관리', 'sup8-pass-8', ['is_super' => 1]);
+$r = $S8->get("/auth/admin/account?id=$sup");
+ok(!str_contains($r['body'], 'value="grant_suspend"') && str_contains($S8->get($page)['body'], 'value="grant_suspend"'), '최고관리자에게는 사용 정지 버튼이 없음');
+$r = $S8->submit("/auth/admin/account?id=$sup", "/auth/admin/account?id=$sup", ['act' => 'grant_suspend', 'app' => 'demo']);
+ok(str_contains($r['body'], '먼저 최고관리자를 해제'), '최고관리자의 사용 정지는 이유를 알리고 거절');
+
+// 설정: 저장하지 못하면 적은 값이 남는다
+$r = $S8->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'save', 'site_name' => '새로적은이름', 'site_url' => 'ftp://bad', 'password_min' => '9']);
+ok(str_contains($r['body'], 'notice err') && str_contains($r['body'], '새로적은이름') && str_contains($r['body'], 'ftp://bad') && $one("SELECT v FROM au_settings WHERE k = 'site_name'") !== json_encode('새로적은이름', JSON_UNESCAPED_UNICODE), '저장에 실패해도 적은 값이 화면에 남음');
+
+// 메일: 재설정 링크는 대소문자를 다르게 적어도 쓸 수 있고, 확인 메일은 자주 보내지 못한다
+$set('mail_driver', 'mail');
+$set('mail_from', 'no-reply@example.com');
+$set('site_url', 'https://example.com');
+pdo()->exec("UPDATE au_accounts SET email = 'vera@example.com', verified_email = 'vera@example.com' WHERE id = $v8");
+(new Browser('f8'))->submit('/auth/forgot', '/auth/forgot', ['email' => 'Vera@Example.com']);
+$tk = str_repeat('k', 43);
+pdo()->prepare("UPDATE au_email_tokens SET token_hash = ? WHERE kind = 'reset' AND account_id = ?")->execute([hash('sha256', $tk), $v8]);
+ok(str_contains((new Browser('f9'))->get("/auth/reset?t=$tk")['body'], '새 비밀번호 정하기'), '이메일 대소문자를 다르게 적어도 재설정 링크가 열림');
+$V8 = $in('vera8', 'vera-pass-8');
+for ($i = 0; $i < 5; $i++) $r = $V8->submit('/auth/me', '/auth/me', ['act' => 'profile', 'name' => '나믿음', 'phone' => '', 'email' => "v$i@example.com", 'current' => 'vera-pass-8']);
+ok((int)$one("SELECT COUNT(*) FROM au_email_tokens WHERE kind = 'verify' AND account_id = $v8") === 3 && str_contains($r['body'], '너무 자주'), '이메일을 바꿔 가며 확인 메일을 계속 보내지 못함 (한 시간에 3번)');
+$set('mail_driver', 'off');
+$lines = array_filter(explode("\n", (string)@file_get_contents($WWW . '/auth/data/app.log')), fn($l) => $l !== '' && !str_contains($l, 'mail: send failed'));
+if (!$lines) @unlink($WWW . '/auth/data/app.log'); // 내 컴퓨터에는 메일 서버가 없어 남는 기록
+
+// 임시 비밀번호 기한
+$tmp8 = $mk('temp8', '임시', 'temp-pass-8', ['must_change_password' => 1]);
+pdo()->exec("UPDATE au_accounts SET password_changed_at = NOW() - INTERVAL 8 DAY WHERE id = $tmp8");
+$t8 = new Browser('t8');
+$r = $t8->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'temp8', 'password' => 'temp-pass-8']);
+ok($r['status'] === 200 && str_contains($r['body'], '기한(7일)'), '8일 지난 임시 비밀번호로는 로그인할 수 없음');
+pdo()->exec("UPDATE au_accounts SET password_changed_at = NOW() - INTERVAL 6 DAY WHERE id = $tmp8");
+ok($t8->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'temp8', 'password' => 'temp-pass-8'])['status'] === 303, '기한 안이면 로그인됨');
+
+// 체험 계정에는 다른 체험자의 접속 기록이 보이지 않는다
+$S8->submit('/auth/admin/settings', '/auth/admin/settings', ['act' => 'demo_on', 'demo_confirm' => '1']);
+$d8 = $in('demo', '1234');
+pdo()->exec("UPDATE au_sessions SET ip = '203.0.113.77' WHERE account_id = " . accountId('demo'));
+$r = $d8->get('/auth/me');
+ok($r['status'] === 200 && !str_contains($r['body'], '203.0.113.77') && !str_contains($r['body'], '탈퇴 신청'), '체험 계정에는 접속 기록과 탈퇴가 보이지 않음');
+for ($i = 0; $i < 21; $i++) $r = $d8->get('/auth/login?app=open1&return=/app2/&silent=1');
+ok($r['status'] === 303 && $r['location'] === '/app2/', '조용한 입장은 횟수를 넘어도 화면 없이 돌아감', $r['location']);
+
+// 탈퇴 신청과 삭제
+pdo()->exec("INSERT IGNORE INTO au_grants (account_id, app_code, status) VALUES ($v8, 'demo', 'active')");
+$r = $S8->submit($page, $page, ['act' => 'delete']);
+ok(str_contains($r['body'], '먼저 정지'), '사용 중인 계정은 바로 지울 수 없음');
+pdo()->exec('DELETE FROM au_attempts');
+$r = $V8->submit('/auth/me', '/auth/me', ['act' => 'withdraw', 'withdraw_pw' => 'wrong']);
+ok($one("SELECT status FROM au_accounts WHERE id = $v8") === 'active', '비밀번호가 틀리면 탈퇴되지 않음');
+$r = $V8->submit('/auth/me', '/auth/me', ['act' => 'withdraw', 'withdraw_pw' => 'vera-pass-8']);
+ok($one("SELECT status FROM au_accounts WHERE id = $v8") === 'withdrawn' && $V8->get('/auth/')['status'] === 303, '탈퇴를 신청하면 바로 로그아웃');
+$r = $V8->submit('/auth/login', '/auth/login', ['act' => 'login', 'login_id' => 'vera8', 'password' => 'vera-pass-8']);
+ok($r['status'] === 200 && str_contains($r['body'], '탈퇴를 신청한 계정'), '탈퇴를 신청한 계정은 로그인할 수 없음');
+ok(str_contains($S8->get('/auth/admin/accounts?f=withdrawn')['body'], '나믿음'), '관리 화면의 탈퇴 신청 목록에 보임');
+pdo()->exec("INSERT INTO au_audit_log (actor_id, actor_name, target_id, action, detail, ip) VALUES ($v8, '나믿음', $v8, 'login', '', '203.0.113.5'), (1, '관리자', $v8, 'person_link', '교인 나믿음', '203.0.113.6')");
+$r = $S8->submit($page, $page, ['act' => 'delete']);
+$row = pdo()->query("SELECT * FROM au_accounts WHERE id = $v8")->fetch();
+ok($r['status'] === 303 && $row['login_id'] === "deleted:$v8" && $row['phone'] . $row['email'] . $row['note'] === '' && $row['person_id'] === null, '삭제하면 개인정보가 지워지고 번호만 남음', json_encode($row, JSON_UNESCAPED_UNICODE));
+ok((int)$one("SELECT (SELECT COUNT(*) FROM au_grants WHERE account_id = $v8) + (SELECT COUNT(*) FROM au_sessions WHERE account_id = $v8) + (SELECT COUNT(*) FROM au_email_tokens WHERE account_id = $v8)") === 0, '허가·로그인·메일 요청도 지워짐');
+ok((int)$one("SELECT COUNT(*) FROM au_audit_log WHERE actor_name = '나믿음' OR detail LIKE '%나믿음%' OR ip = '203.0.113.5'") === 0, '기록 속 이름과 IP 도 지워짐');
+ok($ra8->names([$v8])[$v8] === '(삭제된 계정)' && !str_contains($S8->get('/auth/admin/accounts')['body'], '(삭제된 계정)'), '프로그램에는 이름 대신 (삭제된 계정), 목록에는 없음');
+$r = $S8->submit("/auth/admin/accounts", $page, ['act' => 'activate']);
+ok($one("SELECT status FROM au_accounts WHERE id = $v8") === 'withdrawn' && str_contains($S8->get($page)['body'], '삭제한 계정입니다'), '삭제한 계정은 되살릴 수 없음');
+
+// 오래된 기록 정리, 교적 가져오기, 구조 변경 잠금: 서버 코드를 따로 불러 확인
+$lib = function (string $code) use ($WWW): string {
+    $f = tempnam(sys_get_temp_dir(), 'aut');
+    file_put_contents($f, '<?php require ' . var_export($WWW . '/auth/lib/bootstrap.php', true) . '; ' . $code);
+    $o = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($f));
+    unlink($f);
+    return $o;
+};
+pdo()->exec("INSERT INTO au_audit_log (action, detail, created_at) VALUES ('login', 'old8', NOW() - INTERVAL 13 MONTH), ('login', 'new8', NOW() - INTERVAL 11 MONTH), ('super_set', 'keep8', NOW() - INTERVAL 13 MONTH)");
+$lib('purge_old_records();');
+ok(implode(',', pdo()->query("SELECT detail FROM au_audit_log WHERE detail IN ('old8','new8','keep8') ORDER BY detail")->fetchAll(PDO::FETCH_COLUMN)) === 'keep8,new8', '접속 기록은 1년 뒤 정리하고 권한 변경 기록은 남김');
+pdo()->exec("INSERT INTO cm_users (login_id, password_hash, name, person_id, status) VALUES ('dup8', 'x', '이집사', '$P2', '사용')");
+$o = $lib("db()->exec('CREATE TABLE zz_accounts LIKE au_accounts'); echo cm_import_users(db(), 'zz_', 'cm_');");
+ok((int)$o === 5 && (int)$one("SELECT COUNT(*) FROM zz_accounts WHERE person_id = '$P2'") === 1, '교적에서 한 교인에 계정이 둘이어도 가져오기가 됨 (먼저 만든 계정에만 연결)', $o);
+pdo()->query("SELECT GET_LOCK('raju-auth-migrate-au_', 1)")->fetchAll();
+$o = $lib("try { run_migrations(db(), 'au_', AU_ROOT . '/migrations'); echo 'ran'; } catch (RuntimeException) { echo 'locked'; }");
+pdo()->query("SELECT RELEASE_LOCK('raju-auth-migrate-au_')")->fetchAll();
+ok($o === 'locked', '다른 곳에서 적용 중이면 구조 변경을 겹쳐 실행하지 않음', $o);
 
 // 기록
 $n =(int)pdo()->query("SELECT COUNT(*) FROM au_audit_log WHERE action IN ('login','ticket','member_verify','grant_active','account_suspend','temp_password','password_change','logout')")->fetchColumn();

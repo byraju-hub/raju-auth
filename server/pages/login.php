@@ -27,7 +27,7 @@ $sess = current_session();
 
 // 조용한 입장: 프로그램이 "이미 로그인했으면 들여보내 달라"고 물을 때. 로그인 화면·비밀번호 확인·안내 화면을 띄우지 않는다.
 if ($app && !is_post() && in_get('silent', 1) === '1') {
-    if ($sess && (int)$sess['must_change_password'] !== 1 && app_access($sess, $app)['allowed'] && level_ok($sess, $need)) send_with_ticket($sess, $app, $return);
+    if ($sess && (int)$sess['must_change_password'] !== 1 && app_access($sess, $app)['allowed'] && level_ok($sess, $need)) send_with_ticket($sess, $app, $return, true);
     redirect($return);
 }
 
@@ -51,7 +51,9 @@ if (is_post()) {
                 if ($acc) audit('login_fail', (int)$acc['id'], '', $app['code'] ?? null, ['id' => null, 'name' => '']);
                 $error = '아이디나 비밀번호가 맞지 않습니다.';
             } elseif ($acc['status'] !== 'active') {
-                $error = $acc['status'] === 'suspended' ? '정지된 계정입니다. 담당자에게 문의해 주세요.' : '사용할 수 없는 계정입니다.';
+                $error = $acc['status'] === 'suspended' ? '정지된 계정입니다. 담당자에게 문의해 주세요.' : '탈퇴를 신청한 계정입니다. 다시 쓰려면 담당자에게 문의해 주세요.';
+            } elseif (temp_password_expired($acc)) {
+                $error = '임시 비밀번호의 기한(' . TEMP_PASSWORD_DAYS . '일)이 지났습니다. 담당자에게 새로 요청해 주세요.';
             } else {
                 clear_attempts('login', $login);
                 if ($sess) end_current_session();

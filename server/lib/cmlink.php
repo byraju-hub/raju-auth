@@ -63,6 +63,7 @@ function cm_person_label(array $p): string
  * 교적 계정을 raju-auth 계정으로 가져온다 (설치 화면의 "교적 계정으로 시작").
  * 비밀번호 해시를 그대로 옮기므로 비밀번호를 다시 정하지 않아도 된다. 체험 계정은 가져오지 않는다.
  * 교적의 승인 대기 계정은 교인 확인 요청 상태로, 사용·정지 계정은 교인 확인을 마친 상태로 만든다.
+ * 교적에서 한 교인에 계정이 여러 개 연결되어 있으면 가장 먼저 만든 계정에만 교인을 연결한다(여기서는 한 교인에 계정 하나).
  * @return int 가져온 계정 수
  */
 function cm_import_users(PDO $pdo, string $au, string $cm): int
@@ -74,7 +75,7 @@ function cm_import_users(PDO $pdo, string $au, string $cm): int
                IF(u.status = '정지', 'suspended', 'active'),
                IF(u.status = '승인 대기', 'requested', 'verified'),
                IF(u.status = '승인 대기', u.requested_at, NULL),
-               NULLIF(u.person_id, ''),
+               IF(EXISTS (SELECT 1 FROM `{$cm}users` d WHERE d.person_id = u.person_id AND d.id < u.id AND COALESCE(d.is_demo, 0) = 0), NULL, NULLIF(u.person_id, '')),
                IF(u.status = '승인 대기', NULL, COALESCE(u.decided_at, NOW())),
                u.is_super, u.must_change_password, 'cm', u.requested_at, u.last_login_at, NULL
           FROM `{$cm}users` u

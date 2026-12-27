@@ -22,6 +22,8 @@ const AU_ACTIONS = [
     'person_link' => '교인 연결',
     'account_suspend' => '계정 정지',
     'account_activate' => '계정 사용',
+    'account_withdraw' => '탈퇴 신청',
+    'account_delete' => '계정 삭제',
     'super_set' => '최고관리자 지정',
     'super_unset' => '최고관리자 해제',
     'manager_set' => '계정 담당 지정',
@@ -51,11 +53,21 @@ function audit(string $action, ?int $targetId = null, string $detail = '', ?stri
             'INSERT INTO ' . t('audit_log') . ' (actor_id, actor_name, target_id, app_code, action, detail, ip) VALUES (?,?,?,?,?,?,?)',
             [$actor['id'] ?? null, mb_substr((string)($actor['name'] ?? ''), 0, 50), $targetId, $app, $action, mb_substr($detail, 0, 255), client_ip()]
         );
-        // 프로그램에 들어갈 때마다 쌓이는 입장 기록은 90일이 지나면 정리한다 (가끔)
-        if (random_int(1, 200) === 1) q('DELETE FROM ' . t('audit_log') . " WHERE action = 'ticket' AND created_at < (NOW() - INTERVAL 90 DAY)");
+        if (random_int(1, 200) === 1) purge_old_records(); // 가끔
     } catch (Throwable $e) {
         au_log('error', 'audit: ' . $e->getMessage());
     }
+}
+
+/**
+ * 오래된 기록 정리. 프로그램 입장은 90일, 접속 기록(로그인·실패·로그아웃·재확인)은 1년, 메일 링크 요청은 30일.
+ * 권한 변경처럼 누가 무엇을 바꿨는지의 기록은 남긴다. 기간은 가입 화면의 동의 글(consent_field)과 같아야 한다.
+ */
+function purge_old_records(): void
+{
+    q('DELETE FROM ' . t('audit_log') . " WHERE action = 'ticket' AND created_at < (NOW() - INTERVAL 90 DAY)");
+    q('DELETE FROM ' . t('audit_log') . " WHERE action IN ('login', 'login_fail', 'logout', 'reauth') AND created_at < (NOW() - INTERVAL 1 YEAR)");
+    q('DELETE FROM ' . t('email_tokens') . ' WHERE created_at < (NOW() - INTERVAL 30 DAY)');
 }
 
 function action_label(string $a): string

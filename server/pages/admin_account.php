@@ -24,7 +24,8 @@ if (is_post()) {
     if ($error === '') {
         try {
         $error = (function () use ($act, $appCode, $acc, $me, $canAcc, $isSelf, $id, &$tempShown): string {
-            if (is_demo($acc) && in_array($act, ['temp_password', 'suspend', 'super_set', 'manager_set', 'app_manager_set', 'member_verify', 'person_link'], true)) return '체험 계정에는 쓸 수 없습니다.';
+            if (is_deleted($acc)) return '삭제한 계정은 바꿀 수 없습니다.';
+            if (is_demo($acc) && in_array($act, ['temp_password', 'delete', 'suspend', 'super_set', 'manager_set', 'app_manager_set', 'member_verify', 'person_link'], true)) return '체험 계정에는 쓸 수 없습니다.';
             switch ($act) {
                 case 'member_verify':
                     if (!$canAcc) return '권한이 없습니다.';
@@ -63,6 +64,20 @@ if (is_post()) {
                     if ($act === 'suspend') revoke_sessions($id);
                     audit($act === 'suspend' ? 'account_suspend' : 'account_activate', $id);
                     return '';
+                case 'delete':
+                    if (!$canAcc || $isSelf) return '권한이 없습니다.';
+                    if ($acc['status'] === 'active') return '사용 중인 계정은 지울 수 없습니다. 먼저 정지해 주세요.';
+                    if (!is_super($me) && (int)val('SELECT COUNT(*) FROM ' . t('grants') . ' WHERE account_id = ? AND is_manager = 1', [$id]) > 0) return '프로그램 책임자의 계정은 최고관리자만 지울 수 있습니다.';
+                    // 유일한 책임자였던 본인 전용 프로그램은 지우는 최고관리자가 넘겨받는다 (아무도 관리할 수 없는 일이 없게)
+                    $take = is_super($me) ? sole_private_apps($id) : [];
+                    delete_account($acc);
+                    audit('account_delete', $id);
+                    foreach ($take as $code) {
+                        q('INSERT INTO ' . t('grants') . " (account_id, app_code, status, is_manager, decided_by, decided_at) VALUES (?, ?, 'active', 1, ?, NOW())
+                           ON DUPLICATE KEY UPDATE status = 'active', is_manager = 1, decided_by = VALUES(decided_by), decided_at = NOW()", [$me['id'], $code, $me['id']]);
+                        audit('app_manager_set', (int)$me['id'], '계정 삭제로 넘겨받음', $code);
+                    }
+                    return '';
                 case 'note':
                     if (!$canAcc) return '권한이 없습니다.';
                     q('UPDATE ' . t('accounts') . ' SET note = ? WHERE id = ?', [in_post('note', 255), $id]);
@@ -89,6 +104,7 @@ if (is_post()) {
                     if (!$app || !can_manage_app($me, $app['code'])) return '이 프로그램의 사용 허가를 정할 권한이 없습니다.';
                     if ($isSelf && !is_super($me)) return '자기 계정의 사용 허가는 바꿀 수 없습니다.';
                     if ($act === 'grant_active' && $app['signup_mode'] === 'approval' && $acc['member_status'] !== 'verified') return site_member_word() . ' 확인을 마친 계정에만 허가할 수 있습니다.';
+                    if ($act === 'grant_suspend' && is_super($acc) && $app['signup_mode'] !== 'private') return '최고관리자는 모든 프로그램에 들어갑니다. 막으려면 먼저 최고관리자를 해제해 주세요.';
                     $g = grant_of($id, $app['code']);
                     if ((int)($g['is_manager'] ?? 0) === 1 && !is_super($me)) return '프로그램 책임자의 허가는 최고관리자만 바꿀 수 있습니다.';
                     if ($act !== 'grant_active' && $app['signup_mode'] === 'private' && (int)($g['is_manager'] ?? 0) === 1 && last_active_manager($app['code'])) return '본인 전용 프로그램의 마지막 책임자는 바꿀 수 없습니다. 아무도 들어갈 수 없게 됩니다.';
@@ -124,22 +140,27 @@ if (is_post()) {
             $error = '같은 값이 이미 있어 저장하지 못했습니다. (같은 교인을 두 계정에 연결하려 했을 수 있습니다.)'; // 동시에 같은 연결을 만든 경우 등
         }
     }
+    if ($error === '' && $act === 'delete') redirect(url('/admin/accounts', ['m' => 'saved']));
     if ($error === '' && $tempShown === '') redirect($self . '&m=saved');
     $acc = account_by_id($id);
 }
 
 // ===== 화면 =====
+// 화면 제목에는 이름을 넣지 않는다. 방문 기록 스크립트가 제목을 적어 두기 때문이다.
+if (is_deleted($acc)) {
+    render_app('계정 상세', section_card('', '', hero_icon('user-x', 'warn') . '<h1>삭제한 계정입니다</h1><p class="sub">개인정보는 지워졌고 번호(' . $id . ')만 남아 있습니다.</p><p><a class="btn" href="' . h(url('/admin/accounts')) . '">' . icon('arrow-left') . '목록으로</a></p>'), admin_tabs($me, 'accounts'));
+}
 $out = '<a class="back" href="' . h(url('/admin/accounts')) . '">' . icon('arrow-left') . '계정 목록</a>'
     . '<div class="head">' . avatar((string)$acc['name'], 'lg') . '<div class="grow"><h1>' . h($acc['name']) . '</h1><p class="muted">' . h($acc['login_id']) . '</p></div>'
-    . '<span class="tag ' . ($acc['status'] === 'active' ? 'ok' : 'bad') . '">' . h(STATUS_LABELS[$acc['status']]) . '</span></div>' . flash_html()
+    . '<span class="tag ' . ($acc['status'] === 'active' ? 'ok' : 'bad') . '">' . h(status_label($acc)) . '</span></div>' . flash_html()
     . ($error !== '' ? notice('err', h($error)) : '');
 
 if ($tempShown !== '') {
-    $out .= notice('ok', '임시 비밀번호: <b class="mono big">' . h($tempShown) . '</b><br>이 화면을 닫으면 다시 볼 수 없습니다. 본인에게 직접 알려 주세요. 로그인하면 바로 새 비밀번호를 정하게 됩니다. 이 계정의 다른 로그인은 모두 끝났습니다.');
+    $out .= notice('ok', '임시 비밀번호: <b class="mono big">' . h($tempShown) . '</b><br>이 화면을 닫으면 다시 볼 수 없습니다. 본인에게 직접 알려 주세요. ' . TEMP_PASSWORD_DAYS . '일 안에 로그인해야 하고, 로그인하면 바로 새 비밀번호를 정하게 됩니다. 이 계정의 다른 로그인은 모두 끝났습니다.');
 }
 
 $facts = [
-    '상태' => STATUS_LABELS[$acc['status']],
+    '상태' => status_label($acc),
     site_member_word() . ' 확인' => member_label($acc['member_status']) . ($acc['member_verified_at'] ? ' (' . substr((string)$acc['member_verified_at'], 0, 10) . ')' : ''),
     '가입' => fmt_dt($acc['created_at']),
     '마지막 로그인' => fmt_dt($acc['last_login_at']) ?: '-',
@@ -217,8 +238,9 @@ if ($apps) {
         if (can_manage_app($me, $app['code']) && !$isSelf) {
             $f = ['app' => $app['code']];
             $gs = $g['status'] ?? null;
-            if ($gs !== 'active' && ($app['signup_mode'] !== 'open' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary', '', 'check');
-            if ($gs !== 'suspended') $btns .= post_button($self, '사용 정지', $f + ['act' => 'grant_suspend'], 'btn small', '', 'ban');
+            $always = is_super($acc) && $app['signup_mode'] !== 'private'; // 최고관리자는 허가와 상관없이 들어간다
+            if (!$always && $gs !== 'active' && ($app['signup_mode'] !== 'open' || $gs === 'suspended')) $btns .= post_button($self, $gs === 'requested' ? '신청 허가' : '사용 허가', $f + ['act' => 'grant_active'], 'btn small primary', '', 'check');
+            if (!$always && $gs !== 'suspended') $btns .= post_button($self, '사용 정지', $f + ['act' => 'grant_suspend'], 'btn small', '', 'ban');
             if ($g) $btns .= post_button($self, $gs === 'requested' ? '신청 거절' : '기록 삭제', $f + ['act' => 'grant_remove'], 'btn small', '', $gs === 'requested' ? 'x' : 'trash-2');
             if (is_super($me) && !is_super($acc)) {
                 $btns .= (int)($g['is_manager'] ?? 0) === 1
@@ -239,8 +261,9 @@ if ($canAcc && !$isSelf && !is_demo($acc)) {
         . post_button($self, '임시 비밀번호 발급', ['act' => 'temp_password'], 'btn', '임시 비밀번호를 만들면 지금 비밀번호는 쓸 수 없고 모든 로그인이 끝납니다. 만들까요?', 'key-round') . ' '
         . ($acc['status'] === 'active'
             ? post_button($self, '계정 정지', ['act' => 'suspend'], 'btn danger', '정지하면 모든 프로그램에서 바로 로그아웃되고 로그인할 수 없습니다. 정지할까요?', 'ban')
-            : post_button($self, '다시 사용', ['act' => 'activate'], 'btn', '', 'rotate-ccw'))
-        . '</div>');
+            : post_button($self, '다시 사용', ['act' => 'activate'], 'btn', '', 'rotate-ccw') . ' '
+                . post_button($self, '계정 삭제', ['act' => 'delete'], 'btn danger', '이름, 아이디, 연락처, 사용 허가, 접속 기록을 지웁니다. 되돌릴 수 없습니다. 각 프로그램에 남은 글과 업무 기록은 지워지지 않습니다.' . (is_super($me) && sole_private_apps($id) ? ' 이 사람이 유일한 책임자인 본인 전용 프로그램은 내가 넘겨받습니다.' : '') . ' 지울까요?', 'trash-2'))
+        . '</div>' . ($acc['status'] === 'withdrawn' ? '<p class="muted small">본인이 탈퇴를 신청했습니다. 확인한 뒤 계정을 삭제해 주세요.</p>' : ''));
 }
 if (is_super($me) && !is_demo($acc)) {
     $out .= section_card('관리 역할', 'shield-check', '<p class="muted small">계정 담당: ' . site_member_word() . ' 확인, 임시 비밀번호 발급, 일반 계정 정지. 최고관리자도 재정의 개인별 헌금처럼 민감한 자료는 그 프로그램에서 역할을 따로 받아야 봅니다.</p><div>'
@@ -258,7 +281,7 @@ if ($canAcc) {
         . '<button class="btn" type="submit">' . icon('save') . '저장</button></form>');
 }
 
-render_app($acc['name'] . ' · 계정', $out, admin_tabs($me, 'accounts'));
+render_app('계정 상세', $out, admin_tabs($me, 'accounts'));
 
 /** 교인 번호가 올바른가, 다른 계정과 이미 연결되지 않았는가. 문제가 없으면 빈 글. */
 function person_link_error(string $pid, int $accountId): string

@@ -18,6 +18,7 @@ const NUMBER_SETTINGS = [
 
 $error = '';
 $info = '';
+$typed = [];
 if (is_post()) {
     $error = admin_post_error();
     $act = in_post('act', 20);
@@ -58,6 +59,9 @@ if (is_post()) {
             audit('settings_update');
             redirect(url('/admin/settings', ['m' => 'saved']));
         }
+        // 저장하지 못했으면 적은 값을 그대로 다시 보여 준다
+        $typed = $vals;
+        foreach (array_keys(NUMBER_SETTINGS) as $k) $typed[$k] = in_post($k, 6);
     } elseif ($error === '' && ($act === 'demo_on' || $act === 'demo_off')) {
         if ($act === 'demo_on' && !is_personal_site() && empty($_POST['demo_confirm'])) $error = '체험 계정은 교적·부서처럼 이 사이트의 실제 자료도 보게 됩니다. 체험 계정 구역의 확인 칸을 고른 뒤 켜 주세요.';
         else $error = set_demo_account($act === 'demo_on');
@@ -74,7 +78,7 @@ if (is_post()) {
     }
 }
 
-$s = settings_all();
+$s = array_merge(settings_all(), $typed);
 $nums = '';
 foreach (NUMBER_SETTINGS as $k => [$label, $min, $max, $unit]) {
     $nums .= field($label . " ({$unit})", $k, (string)$s[$k], 'number', ['min' => $min, 'max' => $max, 'required' => true]);
@@ -83,7 +87,7 @@ foreach (NUMBER_SETTINGS as $k => [$label, $min, $max, $unit]) {
 $fontRows = '';
 foreach (AU_FONTS as $k => $f) {
     $cls = $k === '' ? '' : ' ff-' . $k;
-    $fontRows .= '<label class="fontrow"><input type="radio" name="font" value="' . h($k) . '"' . ($k === site_font() ? ' checked' : '') . '>'
+    $fontRows .= '<label class="fontrow"><input type="radio" name="font" value="' . h($k) . '"' . ($k === (string)$s['font'] ? ' checked' : '') . '>'
         . '<span class="fname"><span class="fn' . $cls . '">' . h($f['name']) . '</span><span class="tag">' . h($f['kind']) . '</span></span>'
         . '<span class="fsample' . $cls . '">성탄 예배 안내와 12월 행사 사진<small>' . h($f['note']) . '</small></span></label>';
 }

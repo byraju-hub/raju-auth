@@ -19,6 +19,7 @@ if (is_post()) {
         record_attempt('reset', $email);
         $acc = row('SELECT * FROM ' . t('accounts') . " WHERE verified_email = ? AND status = 'active'", [$email]);
         if ($acc && absolute_url('/') !== '') {
+            $email = (string)$acc['verified_email']; // 대소문자를 다르게 적었어도 확인을 마친 주소로 보낸다
             $tok = new_email_token((int)$acc['id'], 'reset', $email);
             $link = absolute_url(url('/reset', ['t' => $tok]));
             send_mail($email, '[' . (site_name() ?: 'raju-auth') . '] 비밀번호 재설정',

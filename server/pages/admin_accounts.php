@@ -10,7 +10,7 @@ $search = in_get('q', 50);
 $pageNo = max(1, (int)in_get('p', 6));
 $per = 50;
 
-$where = [];
+$where = ["a.login_id NOT LIKE '" . DELETED_PREFIX . "%'"]; // 삭제한 계정은 번호만 남아 있으므로 보이지 않는다
 $params = [];
 $join = '';
 switch ($filter) {
@@ -23,7 +23,10 @@ switch ($filter) {
         $params = array_merge($params, $myApps);
         break;
     case 'suspended':
-        $where[] = "a.status <> 'active'";
+        $where[] = "a.status = 'suspended'";
+        break;
+    case 'withdrawn':
+        $where[] = "a.status = 'withdrawn'";
         break;
     case 'staff':
         $where[] = '(a.is_super = 1 OR a.is_account_manager = 1 OR EXISTS (SELECT 1 FROM ' . t('grants') . " x WHERE x.account_id = a.id AND x.is_manager = 1 AND x.status = 'active'))";
@@ -57,11 +60,12 @@ if ($list && $myApps) {
 $counts = [
     'member' => (int)val('SELECT COUNT(*) FROM ' . t('accounts') . " WHERE member_status = 'requested'"),
     'grant' => $myApps ? (int)val('SELECT COUNT(DISTINCT account_id) FROM ' . t('grants') . " WHERE status = 'requested' AND app_code IN (" . marks($myApps) . ')', $myApps) : 0,
+    'withdrawn' => (int)val('SELECT COUNT(*) FROM ' . t('accounts') . " WHERE status = 'withdrawn' AND login_id NOT LIKE '" . DELETED_PREFIX . "%'"),
 ];
 
 $chips = '';
-foreach (['' => '전체', 'member' => site_member_word() . ' 확인 요청', 'grant' => '사용 신청', 'staff' => '관리 역할', 'suspended' => '정지'] as $k => $label) {
-    if ($k === 'member' && !can_manage_accounts($me)) continue;
+foreach (['' => '전체', 'member' => site_member_word() . ' 확인 요청', 'grant' => '사용 신청', 'staff' => '관리 역할', 'suspended' => '정지', 'withdrawn' => '탈퇴 신청'] as $k => $label) {
+    if (($k === 'member' || $k === 'withdrawn') && !can_manage_accounts($me)) continue;
     if ($k === 'grant' && !$myApps) continue;
     $n = $counts[$k] ?? 0;
     $chips .= '<a class="chip" href="' . h(url('/admin/accounts', ['f' => $k, 'q' => $search])) . '"' . ($k === $filter ? ' aria-current="true"' : '') . '>' . h($label) . ($n ? ' <b>' . $n . '</b>' : '') . '</a>';
